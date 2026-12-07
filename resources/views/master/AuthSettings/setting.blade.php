@@ -1144,9 +1144,6 @@
 @endsection
 
 @section('script')
-    <!-- apexcharts -->
-    <script src="{{ asset(config('rbac-suite.assets_prefix', 'vendor/rbac-suite') . '/libs/apexcharts/apexcharts.min.js') }}"></script>
-    <script src="{{ asset(config('rbac-suite.assets_prefix', 'vendor/rbac-suite') . '/js/pages/dashboard.init.js') }}"></script>
 
 
     <script>

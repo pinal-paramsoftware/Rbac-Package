@@ -33,7 +33,7 @@ Audit of `pinal-paramsoftware/laravel-rbac-suite` v1.0.6, done by reading the co
 | # | Sev | Status | Issue | Where |
 |---|---|---|---|---|
 | 9 | 🔴 | ✅ fixed | Too many ways to install: 14 installer options plus 10 `vendor:publish` tags. It should be one command, `php artisan rbac:install`, that publishes everything, migrates and seeds. | `src/Console/Commands/InstallCommand.php`, `src/RbacSuiteServiceProvider.php` |
-| 10 | 🟠 | ⬜ | Assets are 33 MB, including all of TinyMCE, which no screen uses, plus RTL CSS and several icon fonts. | `resources/assets` |
+| 10 | 🟠 | ✅ fixed | Assets are 33 MB, including all of TinyMCE, which no screen uses, plus RTL CSS and several icon fonts. | `resources/assets` |
 | 11 | 🟡 | ✅ fixed (removed with #9) | `--with-migrations` and `--publish-migrations` do the same thing. Some `--publish-*` flags are silently ignored when `--publish` is also given. | `InstallCommand.php` |
 
 ## C. Controllers stuck in vendor
