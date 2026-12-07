@@ -26,7 +26,7 @@
                 </div>
 
                 <div class="card-body">
-                    <form action="{{ $isEditMode ? route('master.user.update', $user->id) : route('master.user.store') }}" method="POST" autocomplete="off">
+                    <form action="{{ $isEditMode ? route('master.user.update', Crypt::encrypt($user->id)) : route('master.user.store') }}" method="POST" autocomplete="off">
                         @csrf
                         @if ($isEditMode)
                             @method('PUT')

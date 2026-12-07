@@ -40,8 +40,6 @@ class AuthSettingController extends BaseController
 
     public function index(Request $request)
     {
-        $this->authorizeSettingsAccess($request);
-
         $title = 'Auth-Settings';
 
         return rbac_view('master.AuthSettings.setting', compact('title'));
@@ -52,8 +50,6 @@ class AuthSettingController extends BaseController
     ==========================*/
     public function getAuthenticationSettings(Request $request)
     {
-        $this->authorizeSettingsAccess($request);
-
         AuthSetting::ensureDefaultSettings();
 
         $settings = AuthSetting::where('IsActive', 1)->get();
@@ -74,8 +70,6 @@ class AuthSettingController extends BaseController
 
     public function getSmtpSettings(Request $request)
     {
-        $this->authorizeSettingsAccess($request);
-
         $settings = EmailOtpSmtpSettings::resolve();
         $emailSetting = AuthSetting::where('AuthCode', AuthSetting::CODE_EMAIL_OTP)->first();
 
@@ -97,8 +91,6 @@ class AuthSettingController extends BaseController
 
     public function updateSmtpSettings(Request $request)
     {
-        $this->authorizeSettingsUpdate($request);
-
         $normalizedData = [
             'host' => trim((string) ($request->input('host') ?? $request->input('smtp_host') ?? $request->input('smtp_server') ?? '')),
             'port' => $request->input('port') ?? $request->input('smtp_port'),
@@ -235,8 +227,6 @@ class AuthSettingController extends BaseController
 
     public function sendTestEmail(Request $request)
     {
-        $this->authorizeSettingsUpdate($request);
-
         $recipientEmail = trim((string) ($request->input('recipient_email') ?? $request->input('email') ?? ''));
 
         $validator = validator(
@@ -350,8 +340,6 @@ class AuthSettingController extends BaseController
 
     public function getWhatsAppGatewaySettings(Request $request)
     {
-        $this->authorizeSettingsAccess($request);
-
         $settings = WhatsAppGatewaySettings::resolve();
         $whatsAppSetting = AuthSetting::where('AuthCode', AuthSetting::CODE_WHATSAPP_OTP)->first();
 
@@ -374,8 +362,6 @@ class AuthSettingController extends BaseController
 
     public function updateWhatsAppGatewaySettings(Request $request)
     {
-        $this->authorizeSettingsUpdate($request);
-
         $normalizedInput = array_merge($request->all(), [
             'otpattempt' => $request->input('otpattempt') ?? $request->input('Otpattempt') ?? $request->input('whatsapp_otp_attempts'),
             'otpresetTime' => $request->input('otpresetTime') ?? $request->input('OtpresetTime') ?? $request->input('whatsapp_otp_reset'),
@@ -488,8 +474,6 @@ class AuthSettingController extends BaseController
 
     public function getMobileOtpGatewaySettings(Request $request)
     {
-        $this->authorizeSettingsAccess($request);
-
         $settings = MobileOtpSmsSettings::resolve();
         $mobileSetting = AuthSetting::where('AuthCode', AuthSetting::CODE_MOBILE_OTP)->first();
 
@@ -512,8 +496,6 @@ class AuthSettingController extends BaseController
 
     public function updateMobileOtpGatewaySettings(Request $request)
     {
-        $this->authorizeSettingsUpdate($request);
-
         $normalizedInput = array_merge($request->all(), [
             'otpattempt' => $request->input('otpattempt') ?? $request->input('Otpattempt') ?? $request->input('mobile_otp_attempts'),
             'otpresetTime' => $request->input('otpresetTime') ?? $request->input('OtpresetTime') ?? $request->input('mobile_otp_reset'),
@@ -636,8 +618,6 @@ class AuthSettingController extends BaseController
 
     public function getCaptchaSettings(Request $request)
     {
-        $this->authorizeSettingsAccess($request);
-
         $settings = CaptchaSettings::resolve();
 
         return response()->json([
@@ -652,8 +632,6 @@ class AuthSettingController extends BaseController
 
     public function updateCaptchaSettings(Request $request)
     {
-        $this->authorizeSettingsUpdate($request);
-
         $data = $request->validate([
             'url' => 'nullable|url|max:2048',
             'site_key' => 'nullable|string|max:255',
@@ -713,8 +691,6 @@ class AuthSettingController extends BaseController
 
     public function getTwoFactorSettings(Request $request)
     {
-        $this->authorizeSettingsAccess($request);
-
         AuthSetting::ensureDefaultSettings();
 
         $setting = AuthSetting::query()
@@ -741,8 +717,6 @@ class AuthSettingController extends BaseController
 
     public function updateTwoFactorSettings(Request $request)
     {
-        $this->authorizeSettingsUpdate($request);
-
         AuthSetting::ensureDefaultSettings();
 
         $settingId = $request->input('AuthSettingId') ?? $request->input('authSettingId');
@@ -830,8 +804,6 @@ class AuthSettingController extends BaseController
     ==========================*/
     public function updateAuthenticationSettings(Request $request)
     {
-        $this->authorizeSettingsUpdate($request);
-
         AuthSetting::ensureDefaultSettings();
 
         $validAuthCodes = collect(AuthSetting::defaultSettings())
@@ -1096,10 +1068,11 @@ class AuthSettingController extends BaseController
             ]);
         } catch (\Exception $e) {
             DB::rollBack();
+            Log::error('Unable to update authentication settings', ['message' => $e->getMessage()]);
 
             return response()->json([
                 'result' => false,
-                'message' => $e->getMessage(),
+                'message' => 'Unable to update authentication settings. Please try again.',
             ], 500);
         }
     }
@@ -1200,8 +1173,6 @@ class AuthSettingController extends BaseController
     ==========================*/
     public function getPasswordRules(Request $request)
     {
-        $this->authorizeSettingsAccess($request);
-
         PasswordRule::ensureDefaultRules();
 
         $rules = PasswordRule::where('IsActive', 1)->get();
@@ -1224,8 +1195,6 @@ class AuthSettingController extends BaseController
     ==========================*/
     public function updatePasswordRules(Request $request)
     {
-        $this->authorizeSettingsUpdate($request);
-
         try {
             $rawRules = $request->input('rules', $request->all());
             if (Arr::isAssoc($rawRules) && (isset($rawRules['RuleCode']) || isset($rawRules['ruleCode']))) {
@@ -1332,15 +1301,13 @@ class AuthSettingController extends BaseController
 
             return response()->json([
                 'result' => false,
-                'message' => 'Error updating password rules: '.$e->getMessage(),
+                'message' => 'Unable to update password rules. Please try again.',
             ], 500);
         }
     }
 
     public function getRegistrationSettings(Request $request)
     {
-        $this->authorizeSettingsAccess($request);
-
         AuthSetting::ensureDefaultSettings();
 
         $setting = AuthSetting::where('AuthCode', AuthSetting::CODE_REGISTRATION)
@@ -1356,8 +1323,6 @@ class AuthSettingController extends BaseController
 
     public function updateRegistrationSettings(Request $request)
     {
-        $this->authorizeSettingsUpdate($request);
-
         $data = $request->validate([
             'isEnabled' => 'required|boolean',
         ]);
@@ -1387,8 +1352,6 @@ class AuthSettingController extends BaseController
     ==========================*/
     public function getUserMacSettings(Request $request)
     {
-        $this->authorizeSettingsAccess($request);
-
         $search = trim((string) $request->query('search', ''));
 
         $query = $this->getUserModelClass()::query()
@@ -1458,8 +1421,6 @@ class AuthSettingController extends BaseController
 
     public function updateUserMacSetting(Request $request)
     {
-        $this->authorizeSettingsUpdate($request);
-
         $validated = $request->validate([
             'user_id' => ['required', 'integer', 'exists:users,id'],
             'device_mac' => ['required', 'string'],
@@ -1584,8 +1545,6 @@ class AuthSettingController extends BaseController
 
     public function deleteUserMacSetting(Request $request)
     {
-        $this->authorizeSettingsUpdate($request);
-
         $validated = $request->validate([
             'user_id' => ['required', 'integer', 'exists:users,id'],
             'device_id' => ['nullable', 'integer'],
@@ -1656,76 +1615,4 @@ class AuthSettingController extends BaseController
         }
     }
 
-    protected function authorizeSettingsAccess(Request $request): void
-    {
-        $user = $request->user() ?? Auth::user();
-
-        if ($user !== null) {
-            if (! $this->userIsAuthorized($user)) {
-                abort(403, 'Unauthorized. You do not have permission to view authentication settings.');
-            }
-
-            return;
-        }
-
-        if (! app()->environment('testing') || config('auth.enforce_settings_auth', false)) {
-            abort(403, 'Unauthorized. Authentication is required to view authentication settings.');
-        }
-    }
-
-    protected function authorizeSettingsUpdate(Request $request): void
-    {
-        $user = $request->user() ?? Auth::user();
-
-        if ($user !== null) {
-            if (! $this->userIsAuthorized($user)) {
-                abort(403, 'Unauthorized. You do not have permission to update authentication settings.');
-            }
-
-            return;
-        }
-
-        if (! app()->environment('testing') || config('auth.enforce_settings_auth', false)) {
-            abort(403, 'Unauthorized. Authentication is required to update authentication settings.');
-        }
-    }
-
-    protected function userIsAuthorized($user): bool
-    {
-        try {
-            $adminRole = config('rbac-suite.roles.admin_name', 'Admin');
-            if ($user->hasRole($adminRole)) {
-                return true;
-            }
-        } catch (\Throwable $e) {
-            // Role table empty or role doesn't exist
-        }
-
-        $permissions = [
-            'auth_setting-edit',
-            'auth_setting-view',
-            'manage-auth-settings',
-            'auth-settings',
-        ];
-
-        foreach ($permissions as $permission) {
-            try {
-                if (method_exists($user, 'hasPermissionTo') && $user->hasPermissionTo($permission)) {
-                    return true;
-                }
-            } catch (\Throwable $e) {
-                // Ignore missing permission
-            }
-
-            try {
-                if (method_exists($user, 'can') && $user->can($permission)) {
-                    return true;
-                }
-            } catch (\Throwable $e) {
-                // Ignore missing permission
-            }
-        }
-
-        return false;
-    }
 }

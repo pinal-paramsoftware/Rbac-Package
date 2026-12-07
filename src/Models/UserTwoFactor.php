@@ -20,6 +20,9 @@ class UserTwoFactor extends Model
         'is_enabled' => 'boolean',
         'is_active' => 'boolean',
         'is_setup_completed' => 'boolean',
+        // 2FA secrets are saved encrypted in the database (uses APP_KEY)
+        'secret_key' => 'encrypted',
+        'google2fa_secret' => 'encrypted',
     ];
 
     protected $hidden = [

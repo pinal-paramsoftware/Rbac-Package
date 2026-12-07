@@ -17,27 +17,14 @@ class InstallCommand extends Command
      * @var string
      */
     protected $signature = 'rbac:install
-                            {--publish : Publish core configurations, routes, views, and public assets}
-                            {--publish-all : Publish complete supported set (configs, routes, views, assets, controllers, models, migrations, seeders)}
-                            {--publish-config : Publish package configuration files}
-                            {--publish-controllers : Publish customizable controllers to app/Http/Controllers/Rbac}
-                            {--publish-models : Publish customizable models to app/Models/Rbac}
-                            {--publish-views : Publish customizable views directly to resources/views}
-                            {--publish-routes : Publish customizable routes to routes/rbac.php}
-                            {--publish-migrations : Publish database migrations to database/migrations}
-                            {--with-migrations : Alias for --publish-migrations}
-                            {--publish-seeders : Publish customizable seeders to database/seeders}
-                            {--publish-assets : Publish admin UI assets to public/vendor/rbac-suite}
-                            {--migrate : Execute database migrations immediately}
-                            {--seed : Execute baseline RBAC seeders immediately}
-                            {--force : Overwrite existing published files}';
+                            {--force : Overwrite files that were already published}';
 
     /**
      * The console command description.
      *
      * @var string
      */
-    protected $description = 'Install and configure the Laravel RBAC Suite package';
+    protected $description = 'Install the RBAC Suite: publish all files, run migrations and seed roles, permissions and the admin user';
 
     /**
      * Execute the console command.
@@ -49,39 +36,37 @@ class InstallCommand extends Command
         $this->info('====================================================');
         $this->newLine();
 
-        $force = (bool) $this->option('force');
-
-        // Determine publishing operations
-        $this->handlePublishing($force);
+        // Step 1: publish everything (config, routes, views, assets, controllers, models, migrations, seeders)
+        $this->line('Publishing all package files [tag: rbac-suite]...');
+        $this->call('vendor:publish', [
+            '--tag' => 'rbac-suite',
+            '--force' => (bool) $this->option('force'),
+        ]);
 
         // Check host application user model and route integration non-destructively
         $this->checkUserModelIntegration();
         $this->checkRootRouteIntegration();
 
-        // Run migrations if requested
-        if ($this->option('migrate')) {
-            $this->newLine();
-            $this->line('Running database migrations...');
-            $this->call('migrate');
-        }
+        // Step 2: create the tables
+        $this->newLine();
+        $this->line('Running database migrations...');
+        $this->call('migrate', ['--force' => true]);
 
-        // Run seeders if requested
-        if ($this->option('seed')) {
-            $this->newLine();
-            $this->line('Seeding initial RBAC roles, permissions, and default admin user...');
+        // Step 3: roles, permissions, settings and the default admin user
+        $this->newLine();
+        $this->line('Seeding initial RBAC roles, permissions, and default admin user...');
 
-            $seederClass = class_exists(RbacSuiteDatabaseSeeder::class)
-                ? RbacSuiteDatabaseSeeder::class
-                : 'Parth\\LaravelRbacSuite\\Database\\Seeders\\RbacSuiteDatabaseSeeder';
+        $seederClass = class_exists(RbacSuiteDatabaseSeeder::class)
+            ? RbacSuiteDatabaseSeeder::class
+            : 'Parth\\LaravelRbacSuite\\Database\\Seeders\\RbacSuiteDatabaseSeeder';
 
-            $this->call('db:seed', [
-                '--class' => $seederClass,
-                '--force' => true,
-            ]);
+        $this->call('db:seed', [
+            '--class' => $seederClass,
+            '--force' => true,
+        ]);
 
-            // Post-seed verification of model_has_roles
-            $this->verifyAdminRoleAssignment();
-        }
+        // Post-seed verification of model_has_roles
+        $this->verifyAdminRoleAssignment();
 
         $this->newLine();
         $this->info('Laravel RBAC Suite installation completed successfully!');
@@ -98,92 +83,6 @@ class InstallCommand extends Command
         $this->line('  3. Access the administrative panel at: /AuthPasswordSetting');
 
         return Command::SUCCESS;
-    }
-
-    /**
-     * Coordinate all publishing operations based on passed flags.
-     */
-    protected function handlePublishing(bool $force): void
-    {
-        $publishAll = (bool) $this->option('publish-all');
-        $publishCore = (bool) $this->option('publish');
-        $publishConfig = (bool) $this->option('publish-config');
-        $publishControllers = (bool) $this->option('publish-controllers');
-        $publishModels = (bool) $this->option('publish-models');
-        $publishViews = (bool) $this->option('publish-views');
-        $publishRoutes = (bool) $this->option('publish-routes');
-        $publishMigrations = (bool) $this->option('publish-migrations') || (bool) $this->option('with-migrations');
-        $publishSeeders = (bool) $this->option('publish-seeders');
-        $publishAssets = (bool) $this->option('publish-assets');
-
-        // Default behavior if no explicit publish flag was passed: publish config & assets
-        $hasSpecificFlag = $publishAll || $publishCore || $publishConfig || $publishControllers ||
-            $publishModels || $publishViews || $publishRoutes || $publishMigrations ||
-            $publishSeeders || $publishAssets;
-
-        if (! $hasSpecificFlag) {
-            $publishConfig = true;
-            $publishAssets = true;
-        }
-
-        if ($publishAll) {
-            $this->publishTag('rbac-suite-all', 'complete package resources', $force);
-
-            return;
-        }
-
-        if ($publishCore) {
-            $this->publishTag('rbac-suite-config', 'configuration', $force);
-            $this->publishTag('rbac-suite-routes', 'routes/rbac.php', $force);
-            $this->publishTag('rbac-suite-views', 'views', $force);
-            $this->publishTag('rbac-suite-assets', 'public assets', $force);
-        }
-
-        if ($publishConfig && ! $publishCore) {
-            $this->publishTag('rbac-suite-config', 'configuration', $force);
-        }
-
-        if ($publishControllers) {
-            $this->publishTag('rbac-suite-controllers', 'customizable controllers (app/Http/Controllers/Rbac)', $force);
-        }
-
-        if ($publishModels) {
-            $this->publishTag('rbac-suite-models', 'customizable models (app/Models/Rbac)', $force);
-        }
-
-        if ($publishViews && ! $publishCore) {
-            $this->publishTag('rbac-suite-views', 'views directly to resources/views', $force);
-        }
-
-        if ($publishRoutes && ! $publishCore) {
-            $this->publishTag('rbac-suite-routes', 'dedicated route file (routes/rbac.php)', $force);
-        }
-
-        if ($publishMigrations) {
-            $this->publishTag('rbac-suite-migrations', 'migrations (database/migrations)', $force);
-            $this->warn('NOTE: Migrations are now managed in database/migrations.');
-        }
-
-        if ($publishSeeders) {
-            $this->publishTag('rbac-suite-seeders', 'seeders (database/seeders)', $force);
-        }
-
-        if ($publishAssets && ! $publishCore) {
-            $this->publishTag('rbac-suite-assets', 'public assets (public/vendor/rbac-suite)', $force);
-        }
-    }
-
-    /**
-     * Safely publish an individual tag.
-     */
-    protected function publishTag(string $tag, string $description, bool $force): void
-    {
-        $this->line("Publishing {$description} [tag: {$tag}]...");
-
-        $this->call('vendor:publish', [
-            '--tag' => $tag,
-            '--force' => $force,
-        ]);
     }
 
     /**

@@ -128,72 +128,22 @@ class RbacSuiteServiceProvider extends ServiceProvider
     }
 
     /**
-     * Register package publishing options.
+     * Register package publishing: one tag "rbac-suite" publishes everything.
+     * Used by: php artisan rbac:install
      */
     protected function registerPublishing(): void
     {
-        // 1. Publish Configurations
         $this->publishes([
             __DIR__.'/../config/rbac-suite.php' => config_path('rbac-suite.php'),
             __DIR__.'/../config/auth-pipeline.php' => config_path('auth-pipeline.php'),
-        ], 'rbac-suite-config');
-
-        // 2. Publish Controllers
-        $this->publishes([
+            __DIR__.'/../routes/rbac.php' => base_path('routes/rbac.php'),
+            __DIR__.'/../resources/views' => resource_path('views'),
+            __DIR__.'/../resources/assets' => public_path('vendor/rbac-suite'),
             __DIR__.'/../stubs/controllers' => app_path('Http/Controllers/Rbac'),
-        ], 'rbac-suite-controllers');
-
-        // 3. Publish Models
-        $this->publishes([
             __DIR__.'/../stubs/models' => app_path('Models/Rbac'),
-        ], 'rbac-suite-models');
-
-        // 4. Publish Views Directly to Application resources/views
-        $this->publishes([
-            __DIR__.'/../resources/views' => resource_path('views'),
-        ], 'rbac-suite-views');
-
-        // 5. Publish Dedicated Route File
-        $this->publishes([
-            __DIR__.'/../routes/rbac.php' => base_path('routes/rbac.php'),
-        ], 'rbac-suite-routes');
-
-        // 6. Publish Migrations
-        $this->publishes([
             __DIR__.'/../database/migrations' => database_path('migrations'),
-        ], 'rbac-suite-migrations');
-
-        // 7. Publish Seeders
-        $this->publishes([
             __DIR__.'/../stubs/seeders' => database_path('seeders'),
-        ], 'rbac-suite-seeders');
-
-        // 8. Publish Assets
-        $this->publishes([
-            __DIR__.'/../resources/assets' => public_path('vendor/rbac-suite'),
-        ], 'rbac-suite-assets');
-
-        // 9. Core Resources Bundle (Config, Routes, Views, Assets)
-        $this->publishes([
-            __DIR__.'/../config/rbac-suite.php' => config_path('rbac-suite.php'),
-            __DIR__.'/../config/auth-pipeline.php' => config_path('auth-pipeline.php'),
-            __DIR__.'/../routes/rbac.php' => base_path('routes/rbac.php'),
-            __DIR__.'/../resources/views' => resource_path('views'),
-            __DIR__.'/../resources/assets' => public_path('vendor/rbac-suite'),
         ], 'rbac-suite');
-
-        // 10. Complete Supported Set (All 8 Subsets)
-        $this->publishes([
-            __DIR__.'/../config/rbac-suite.php' => config_path('rbac-suite.php'),
-            __DIR__.'/../config/auth-pipeline.php' => config_path('auth-pipeline.php'),
-            __DIR__.'/../stubs/controllers' => app_path('Http/Controllers/Rbac'),
-            __DIR__.'/../stubs/models' => app_path('Models/Rbac'),
-            __DIR__.'/../routes/rbac.php' => base_path('routes/rbac.php'),
-            __DIR__.'/../resources/views' => resource_path('views'),
-            __DIR__.'/../resources/assets' => public_path('vendor/rbac-suite'),
-            __DIR__.'/../database/migrations' => database_path('migrations'),
-            __DIR__.'/../stubs/seeders' => database_path('seeders'),
-        ], 'rbac-suite-all');
     }
 
     /**

@@ -81,7 +81,7 @@
                                                     </button>
                                                 @else
                                                     <button type="button" class="btn btn-sm btn-danger btn-delete-role"
-                                                        data-url="{{ route('roles.destroy', $role->id) }}"
+                                                        data-url="{{ route('roles.destroy', Crypt::encrypt($role->id)) }}"
                                                         data-name="{{ $role->name }}"
                                                         data-bs-toggle="tooltip"
                                                         title="Delete Role">

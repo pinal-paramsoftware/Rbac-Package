@@ -12,7 +12,7 @@
     <div class="card-body">
         <h4 class="card-title mb-4">Edit Role</h4>
 
-        <form action="{{ route('roles.update', $role->id) }}" method="POST">
+        <form action="{{ route('roles.update', Crypt::encrypt($role->id)) }}" method="POST">
             @csrf
             @method('PUT')
 

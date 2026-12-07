@@ -21,7 +21,7 @@
                     <h4 class="card-title">Edit Permission</h4>
                 </div>
                 <div class="card-body">
-                    <form action="{{ route('permissions.update', $permission) }}" method="POST">
+                    <form action="{{ route('permissions.update', Crypt::encrypt($permission->id)) }}" method="POST">
                         @csrf
                         @method('PUT')
 

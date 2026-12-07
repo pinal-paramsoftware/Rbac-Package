@@ -12,6 +12,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
@@ -118,16 +119,20 @@ class RegisterController extends BaseController
 
             throw $e;
         } catch (\RuntimeException $e) {
+            // real error goes to the log only, user gets a simple message
+            Log::error('Registration failed', ['message' => $e->getMessage()]);
+            $userMessage = 'Registration failed. Please try again later or contact the administrator.';
+
             if ($request->expectsJson()) {
                 return response()->json([
-                    'message' => $e->getMessage(),
+                    'message' => $userMessage,
                 ], 500);
             }
 
             return redirect()->back()
                 ->withInput($request->except(['password', 'password_confirmation']))
-                ->with('error', $e->getMessage())
-                ->withErrors(['role' => $e->getMessage()]);
+                ->with('error', $userMessage)
+                ->withErrors(['role' => $userMessage]);
         }
 
         $this->guard()->login($user);

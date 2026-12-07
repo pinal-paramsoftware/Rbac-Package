@@ -85,93 +85,36 @@ composer require pinal-paramsoftware/laravel-rbac-suite
 
 Composer auto-discovers `RbacSuiteServiceProvider` and the `RbacSuite` facade.
 
-### 2. Automated Installer
-
-Run the interactive, safe package installer:
+### 2. Install (one command)
 
 ```bash
-# Basic setup: publishes configs & public UI assets
 php artisan rbac:install
-
-# Complete setup: publish, migrate database, and seed initial roles/admin
-php artisan rbac:install --publish --migrate --seed
 ```
 
-#### Installer Options
+This single command does everything:
 
-| Option | Description |
-| :--- | :--- |
-| `--publish` | Publishes core configs, `routes/rbac.php`, views, and public assets. |
-| `--publish-all` | Publishes complete set (configs, routes, views, assets, controllers, models, migrations, seeders). |
-| `--publish-controllers` | Publishes customizable controllers to `app/Http/Controllers/Rbac/`. |
-| `--publish-models` | Publishes customizable models to `app/Models/Rbac/`. |
-| `--publish-routes` | Publishes dedicated route file to `routes/rbac.php`. |
-| `--publish-views` | Publishes customizable Blade views directly to `resources/views/`. |
-| `--publish-config` | Publishes configuration files to `config/rbac-suite.php` & `config/auth-pipeline.php`. |
-| `--publish-migrations` | Publishes additive migrations to `database/migrations/`. |
-| `--publish-seeders` | Publishes idempotent seeders to `database/seeders/`. |
-| `--publish-assets` | Publishes public assets to `public/vendor/rbac-suite/`. |
-| `--migrate` | Executes database migrations immediately. |
-| `--seed` | Seeds roles, permissions, baseline settings, and default admin. |
-| `--force` | Overwrites existing application files (requires explicit consent). |
+1. **Publishes all package files** into your project (tag `rbac-suite`):
 
----
+   | Files | Destination |
+   | :--- | :--- |
+   | Configuration | `config/rbac-suite.php`, `config/auth-pipeline.php` |
+   | Routes | `routes/rbac.php` |
+   | Views | `resources/views/` |
+   | UI assets | `public/vendor/rbac-suite/` |
+   | Controllers | `app/Http/Controllers/Rbac/` |
+   | Models | `app/Models/Rbac/` |
+   | Migrations | `database/migrations/` |
+   | Seeders | `database/seeders/` |
 
-## Publishing Tags
+2. **Runs the migrations** (`php artisan migrate`).
+3. **Seeds** the roles, permissions, default settings and the default admin user.
 
-You may publish individual file subsets using standard Laravel `vendor:publish` commands:
+Running it again is safe: files that already exist are skipped and the seeders do not create duplicate rows.
 
-### Configuration
+To replace published files with fresh package copies (this overwrites your changes):
+
 ```bash
-php artisan vendor:publish --provider="Parth\LaravelRbacSuite\RbacSuiteServiceProvider" --tag=rbac-suite-config
-```
-*Destination: `config/rbac-suite.php` and `config/auth-pipeline.php`*
-
-### Controllers
-```bash
-php artisan vendor:publish --provider="Parth\LaravelRbacSuite\RbacSuiteServiceProvider" --tag=rbac-suite-controllers
-```
-*Destination: `app/Http/Controllers/Rbac/`*
-
-### Models
-```bash
-php artisan vendor:publish --provider="Parth\LaravelRbacSuite\RbacSuiteServiceProvider" --tag=rbac-suite-models
-```
-*Destination: `app/Models/Rbac/`*
-
-### Dedicated Routes
-```bash
-php artisan vendor:publish --provider="Parth\LaravelRbacSuite\RbacSuiteServiceProvider" --tag=rbac-suite-routes
-```
-*Destination: `routes/rbac.php`*
-
-### Views
-```bash
-php artisan vendor:publish --provider="Parth\LaravelRbacSuite\RbacSuiteServiceProvider" --tag=rbac-suite-views
-```
-*Destination: `resources/views/` (directly into the application views folder)*
-
-### Migrations
-```bash
-php artisan vendor:publish --provider="Parth\LaravelRbacSuite\RbacSuiteServiceProvider" --tag=rbac-suite-migrations
-```
-*Destination: `database/migrations/`*
-
-### Seeders
-```bash
-php artisan vendor:publish --provider="Parth\LaravelRbacSuite\RbacSuiteServiceProvider" --tag=rbac-suite-seeders
-```
-*Destination: `database/seeders/`*
-
-### UI Assets
-```bash
-php artisan vendor:publish --provider="Parth\LaravelRbacSuite\RbacSuiteServiceProvider" --tag=rbac-suite-assets
-```
-*Destination: `public/vendor/rbac-suite/`*
-
-### Publish Complete Set
-```bash
-php artisan vendor:publish --provider="Parth\LaravelRbacSuite\RbacSuiteServiceProvider" --tag=rbac-suite-all
+php artisan rbac:install --force
 ```
 
 ---
@@ -205,11 +148,9 @@ class User extends Authenticatable
 
 ## Customization Guide
 
+All files below are already in your project after `php artisan rbac:install`. Edit them directly.
+
 ### 1. Customizing Controllers
-Publish controllers via:
-```bash
-php artisan vendor:publish --tag=rbac-suite-controllers
-```
 Each published controller in `app/Http/Controllers/Rbac/` extends the package base controller. You can override individual actions while retaining the rest of the robust logic:
 
 ```php
@@ -230,24 +171,11 @@ class DashboardController extends BaseDashboardController
 ```
 
 ### 2. Customizing Routes
-Publish routes via:
-```bash
-php artisan vendor:publish --tag=rbac-suite-routes
-```
 Edit `routes/rbac.php` directly. When present, the package loads your application route file and bypasses its own, preventing duplicate routes.
 
 ### 3. Customizing Views
 
-Package Blade views are published directly into the consuming Laravel application's `resources/views/` folder, allowing seamless customization without nested vendor paths:
-
-```bash
-php artisan vendor:publish --provider="Parth\LaravelRbacSuite\RbacSuiteServiceProvider" --tag=rbac-suite-views
-```
-
-Or using the installer:
-```bash
-php artisan rbac:install --publish-views
-```
+`php artisan rbac:install` publishes the package Blade views directly into your application's `resources/views/` folder, so you can edit them without nested vendor paths.
 
 #### Published Host View Structure
 
@@ -319,13 +247,13 @@ The package automatically resolves views using `RbacViewResolver`:
 
 #### Non-Destructive Publishing & Overwrite Protection
 
-- **Default Behavior**: Running `php artisan vendor:publish --tag=rbac-suite-views` is non-destructive. If a file already exists in `resources/views/` (such as existing host views or previously customized package views), Laravel **skips** it and will **never** silently overwrite your customizations.
-- **Forced Overwrite**: To restore or replace all views with fresh original package copies, pass the `--force` flag:
+- **Default Behavior**: Running `php artisan rbac:install` again is non-destructive. If a file already exists in `resources/views/` (such as existing host views or previously customized package views), Laravel **skips** it and will **never** silently overwrite your customizations.
+- **Forced Overwrite**: To restore or replace all published files with fresh original package copies, pass the `--force` flag:
   ```bash
-  php artisan vendor:publish --tag=rbac-suite-views --force
+  php artisan rbac:install --force
   ```
   > [!CAUTION]
-  > Using `--force` will replace all matching published views with the default package templates. Commit your work in Git before forcing publication.
+  > Using `--force` will replace all published files (views, routes, controllers, config...) with the default package copies. Commit your work in Git before forcing publication.
 
 #### How to Restore Original Package Views
 
@@ -335,10 +263,6 @@ If you customize a host view and wish to revert back to the package default:
 3. Alternatively, re-publish that specific view using `--force`.
 
 ### 4. Customizing Models
-Publish models via:
-```bash
-php artisan vendor:publish --tag=rbac-suite-models
-```
 Add custom relations, scopes, or query builders in `app/Models/Rbac/`.
 
 ---

@@ -8,14 +8,11 @@ use Illuminate\Support\Facades\Crypt;
 trait ResolvesEncryptedId
 {
     /**
-     * Resolve string, numeric, or encrypted ID safely to integer.
+     * Turn an encrypted ID from the URL back into the real integer ID.
+     * Plain numbers (like /roles/5/edit) are not accepted: they give 404.
      */
     protected function resolveEncryptedId(string|int $id, string $entityName = 'record'): int
     {
-        if (is_numeric($id)) {
-            return (int) $id;
-        }
-
         try {
             return (int) Crypt::decrypt($id);
         } catch (DecryptException) {

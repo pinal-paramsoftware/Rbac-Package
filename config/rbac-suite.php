@@ -65,7 +65,7 @@ return [
     |--------------------------------------------------------------------------
     |
     | Map package controllers to custom application-owned controllers.
-    | When published via `vendor:publish --tag=rbac-suite-controllers`, classes
+    | When published via `php artisan rbac:install`, classes
     | in App\Http\Controllers\Rbac will automatically be detected and executed.
     | You can also define explicit class overrides here.
     |
@@ -81,7 +81,7 @@ return [
     |--------------------------------------------------------------------------
     |
     | Map package models to custom application-owned models.
-    | When published via `vendor:publish --tag=rbac-suite-models`, classes
+    | When published via `php artisan rbac:install`, classes
     | in App\Models\Rbac will automatically be detected and utilized.
     |
     */

@@ -27,8 +27,9 @@ return new class extends Migration
                 $table->id();
                 $table->integer('emp_id')->nullable();
                 $table->integer('user_id')->nullable();
-                $table->string('secret_key', 100)->nullable();
-                $table->string('google2fa_secret', 255)->nullable();
+                // text: encrypted secrets are longer than 100 characters
+                $table->text('secret_key')->nullable();
+                $table->text('google2fa_secret')->nullable();
                 $table->boolean('is_enabled')->default(0);
                 $table->boolean('google2fa_enabled')->default(0);
                 $table->boolean('is_active')->nullable()->default(1);
