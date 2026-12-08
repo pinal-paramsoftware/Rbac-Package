@@ -24,18 +24,14 @@ return new class extends Migration
 
         if (! Schema::hasTable($tableName)) {
             Schema::create($tableName, function (Blueprint $table) {
-                $table->id('AuthSettingId');
-                $table->string('AuthCode', 50)->unique();
-                $table->string('AuthName', 100);
-                $table->boolean('IsEnabled')->default(1);
-                $table->integer('OTPAttempt')->nullable();
-                $table->integer('OTPResetTime')->nullable();
-                $table->integer('OTPExpiryTime')->nullable();
-                $table->timestamp('CreatedOn')->nullable();
-                $table->timestamp('UpdatedOn')->nullable();
-                $table->timestamp('DeletionDate')->nullable();
-                $table->boolean('IsActive')->nullable()->default(1);
-                $table->integer('UserId')->nullable();
+                $table->id();
+                $table->string('auth_code', 50)->unique();
+                $table->string('auth_name', 100);
+                $table->boolean('is_enabled')->default(1);
+                $table->integer('otp_attempt')->nullable();
+                $table->integer('otp_reset_time')->nullable();
+                $table->integer('otp_expiry_time')->nullable();
+                $table->boolean('is_active')->nullable()->default(1);
                 $table->timestamps();
             });
 

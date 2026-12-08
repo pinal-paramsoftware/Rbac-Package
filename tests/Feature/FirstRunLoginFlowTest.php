@@ -46,7 +46,7 @@ class FirstRunLoginFlowTest extends TestCase
         $this->assertTrue(Hash::check('password', $admin->password));
 
         // Disable captcha for direct authentication verification
-        AuthSetting::where('AuthCode', AuthSetting::CODE_CAPTCHA)->update(['IsEnabled' => 0]);
+        AuthSetting::where('auth_code', AuthSetting::CODE_CAPTCHA)->update(['is_enabled' => 0]);
 
         // Submit login request with default credentials
         $response = $this->post(route('login'), [
@@ -219,7 +219,7 @@ class FirstRunLoginFlowTest extends TestCase
         $dashboardResponse->assertStatus(200);
         $dashboardResponse->assertSee('Welcome to RBAC');
 
-        // Verify AuthPasswordSetting remains accessible
+        // Verify auth settings remain accessible
         $settingsResponse = $this->actingAs($admin)->get(route('auth.settings'));
         $settingsResponse->assertStatus(200);
     }

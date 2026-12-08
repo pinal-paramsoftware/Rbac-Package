@@ -5,9 +5,10 @@ namespace Parth\LaravelRbacSuite\Services;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
+use Parth\LaravelRbacSuite\Contracts\OtpGateway;
 use Parth\LaravelRbacSuite\Support\WhatsAppGatewaySettings;
 
-class WhatsAppOtpGatewayService
+class WhatsAppOtpGatewayService implements OtpGateway
 {
     /**
      * @return array{success: bool, error?: string}

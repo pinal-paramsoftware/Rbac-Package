@@ -26,11 +26,11 @@ class PasswordSecurityTest extends TestCase
     public function test_password_complexity_rules_enforced(): void
     {
         // Enable rules: Min Length 8, Uppercase, Lowercase, Number, Special Char
-        PasswordRule::where('RuleCode', PasswordRule::RULE_MIN_LENGTH)->update(['IsEnabled' => true, 'RuleValue' => 8]);
-        PasswordRule::where('RuleCode', PasswordRule::RULE_UPPERCASE)->update(['IsEnabled' => true]);
-        PasswordRule::where('RuleCode', PasswordRule::RULE_LOWERCASE)->update(['IsEnabled' => true]);
-        PasswordRule::where('RuleCode', PasswordRule::RULE_NUMBER)->update(['IsEnabled' => true]);
-        PasswordRule::where('RuleCode', PasswordRule::RULE_SPECIAL_CHAR)->update(['IsEnabled' => true]);
+        PasswordRule::where('rule_code', PasswordRule::RULE_MIN_LENGTH)->update(['is_enabled' => true, 'rule_value' => 8]);
+        PasswordRule::where('rule_code', PasswordRule::RULE_UPPERCASE)->update(['is_enabled' => true]);
+        PasswordRule::where('rule_code', PasswordRule::RULE_LOWERCASE)->update(['is_enabled' => true]);
+        PasswordRule::where('rule_code', PasswordRule::RULE_NUMBER)->update(['is_enabled' => true]);
+        PasswordRule::where('rule_code', PasswordRule::RULE_SPECIAL_CHAR)->update(['is_enabled' => true]);
         PasswordRule::clearCache();
 
         $rule = new ConfiguredPasswordRule;

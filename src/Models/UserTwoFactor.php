@@ -5,6 +5,7 @@ namespace Parth\LaravelRbacSuite\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Parth\LaravelRbacSuite\Facades\RbacSuite;
 
 class UserTwoFactor extends Model
 {
@@ -16,18 +17,15 @@ class UserTwoFactor extends Model
 
     protected $casts = [
         'last_verified_window' => 'integer',
-        'google2fa_enabled' => 'boolean',
         'is_enabled' => 'boolean',
         'is_active' => 'boolean',
         'is_setup_completed' => 'boolean',
         // 2FA secrets are saved encrypted in the database (uses APP_KEY)
         'secret_key' => 'encrypted',
-        'google2fa_secret' => 'encrypted',
     ];
 
     protected $hidden = [
         'secret_key',
-        'google2fa_secret',
     ];
 
     public function getTable(): string
@@ -40,6 +38,6 @@ class UserTwoFactor extends Model
      */
     public function user(): BelongsTo
     {
-        return $this->belongsTo(config('rbac-suite.user_model', 'App\\Models\\User'), 'user_id');
+        return $this->belongsTo(RbacSuite::userModel(), 'user_id');
     }
 }

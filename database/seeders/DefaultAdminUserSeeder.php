@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Parth\LaravelRbacSuite\Models\Permission;
 use Parth\LaravelRbacSuite\Models\Role;
+use Parth\LaravelRbacSuite\Facades\RbacSuite;
 use Spatie\Permission\PermissionRegistrar;
 
 class DefaultAdminUserSeeder extends Seeder
@@ -56,7 +57,7 @@ class DefaultAdminUserSeeder extends Seeder
             }
 
             if (Schema::hasColumn($tableName, 'is_active')) {
-                $user->is_active = '1';
+                $user->is_active = true;
             }
 
             $user->save();
@@ -163,13 +164,8 @@ class DefaultAdminUserSeeder extends Seeder
      */
     protected function resolveUserModelClass(): string
     {
-        $guard = config('rbac-suite.guard') ?: config('auth.defaults.guard', 'web');
-        $provider = config("auth.guards.{$guard}.provider", 'users');
-        $providerModel = config("auth.providers.{$provider}.model");
-
         /** @var class-string<Model> $userClass */
-        $userClass = config('rbac-suite.user_model')
-            ?: ($providerModel ?: (config('auth.providers.users.model') ?: 'App\\Models\\User'));
+        $userClass = RbacSuite::userModel();
 
         if (! class_exists($userClass)) {
             if (class_exists('Parth\\LaravelRbacSuite\\Tests\\Fixtures\\User')) {

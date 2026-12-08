@@ -30,35 +30,16 @@ class RbacModelResolver
     ];
 
     /**
-     * Resolve the active model class name (custom application override or package default).
-     *
-     * Resolution order:
-     * 1. Explicit configuration mapping in `config('rbac-suite.models')`
-     * 2. Published model in `App\Models\Rbac\...`
-     * 3. Package fallback model
+     * The model class that is used: exactly what config('rbac-suite.models') says
+     * (rbac:install points it at the copies in App\Models).
+     * Nothing is guessed; without an entry the package model is used.
+     * Takes a key ('role') or the package class (Role::class).
      */
     public static function resolve(string $keyOrClass): string
     {
-        $packageClass = static::$models[$keyOrClass] ?? $keyOrClass;
-        $shortName = class_basename($packageClass);
+        $key = isset(static::$models[$keyOrClass]) ? $keyOrClass : array_search($keyOrClass, static::$models, true);
 
-        // 1. Explicit config override
-        $configured = config("rbac-suite.models.{$keyOrClass}")
-            ?? config("rbac-suite.models.{$shortName}")
-            ?? config("rbac-suite.models.{$packageClass}");
-
-        if (! empty($configured) && class_exists($configured)) {
-            return $configured;
-        }
-
-        // 2. Published application model under App\Models\Rbac\...
-        $appClass = 'App\\Models\\Rbac\\'.$shortName;
-        if (class_exists($appClass)) {
-            return $appClass;
-        }
-
-        // 3. Fallback to package vendor model
-        return $packageClass;
+        return ($key ? config("rbac-suite.models.{$key}") : null) ?: (static::$models[$key] ?? $keyOrClass);
     }
 
     /**

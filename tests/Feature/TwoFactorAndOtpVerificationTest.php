@@ -49,13 +49,13 @@ class TwoFactorAndOtpVerificationTest extends TestCase
     {
         Mail::fake();
 
-        AuthSetting::where('AuthCode', AuthSetting::CODE_EMAIL_OTP)->update([
-            'IsEnabled' => 1,
-            'OTPAttempt' => 5,
-            'OTPResetTime' => 5,
-            'OTPExpiryTime' => 10,
+        AuthSetting::where('auth_code', AuthSetting::CODE_EMAIL_OTP)->update([
+            'is_enabled' => 1,
+            'otp_attempt' => 5,
+            'otp_reset_time' => 5,
+            'otp_expiry_time' => 10,
         ]);
-        AuthSetting::where('AuthCode', AuthSetting::CODE_CAPTCHA)->update(['IsEnabled' => 0]);
+        AuthSetting::where('auth_code', AuthSetting::CODE_CAPTCHA)->update(['is_enabled' => 0]);
 
         $userModel = config('rbac-suite.user_model', 'App\\Models\\User');
         $user = $userModel::create([
@@ -75,7 +75,7 @@ class TwoFactorAndOtpVerificationTest extends TestCase
         $this->assertEquals($user->id, session('otp_user_id'));
 
         // Retrieve generated challenge
-        $challenge = EmailLoginOtp::where('emp_id', $user->id)
+        $challenge = EmailLoginOtp::where('user_id', $user->id)
             ->where('otp_type', AuthSetting::CODE_EMAIL_OTP)
             ->where('is_used', 0)
             ->first();
@@ -109,13 +109,13 @@ class TwoFactorAndOtpVerificationTest extends TestCase
     {
         Mail::fake();
 
-        AuthSetting::where('AuthCode', AuthSetting::CODE_EMAIL_OTP)->update([
-            'IsEnabled' => 1,
-            'OTPAttempt' => 3,
-            'OTPResetTime' => 5,
-            'OTPExpiryTime' => 10,
+        AuthSetting::where('auth_code', AuthSetting::CODE_EMAIL_OTP)->update([
+            'is_enabled' => 1,
+            'otp_attempt' => 3,
+            'otp_reset_time' => 5,
+            'otp_expiry_time' => 10,
         ]);
-        AuthSetting::where('AuthCode', AuthSetting::CODE_CAPTCHA)->update(['IsEnabled' => 0]);
+        AuthSetting::where('auth_code', AuthSetting::CODE_CAPTCHA)->update(['is_enabled' => 0]);
 
         $userModel = config('rbac-suite.user_model', 'App\\Models\\User');
         $user = $userModel::create([
@@ -138,7 +138,7 @@ class TwoFactorAndOtpVerificationTest extends TestCase
             ])->post('/otp-verify', ['otp' => '999999']);
         }
 
-        $challenge = EmailLoginOtp::where('emp_id', $user->id)->first();
+        $challenge = EmailLoginOtp::where('user_id', $user->id)->first();
         $this->assertEquals(3, $challenge->attempt_count);
 
         // 4th attempt should be rejected due to attempt limit reached
@@ -152,11 +152,11 @@ class TwoFactorAndOtpVerificationTest extends TestCase
 
     public function test_google_authenticator_totp_verification(): void
     {
-        AuthSetting::where('AuthCode', AuthSetting::CODE_TWO_FACTOR)->update([
-            'IsEnabled' => 1,
-            'OTPAttempt' => 5,
+        AuthSetting::where('auth_code', AuthSetting::CODE_TWO_FACTOR)->update([
+            'is_enabled' => 1,
+            'otp_attempt' => 5,
         ]);
-        AuthSetting::where('AuthCode', AuthSetting::CODE_CAPTCHA)->update(['IsEnabled' => 0]);
+        AuthSetting::where('auth_code', AuthSetting::CODE_CAPTCHA)->update(['is_enabled' => 0]);
 
         $userModel = config('rbac-suite.user_model', 'App\\Models\\User');
         $user = $userModel::create([
@@ -170,12 +170,9 @@ class TwoFactorAndOtpVerificationTest extends TestCase
         $secretKey = $google2fa->generateSecretKey();
 
         UserTwoFactor::create([
-            'emp_id' => $user->id,
             'user_id' => $user->id,
             'secret_key' => $secretKey,
-            'google2fa_secret' => $secretKey,
             'is_enabled' => true,
-            'google2fa_enabled' => true,
             'is_active' => true,
         ]);
 

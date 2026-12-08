@@ -4,7 +4,6 @@ namespace Parth\LaravelRbacSuite\Tests;
 
 use Composer\Autoload\ClassLoader;
 use Illuminate\Support\Facades\Schema;
-use Parth\LaravelRbacSuite\Models\AuthSetting;
 use Parth\LaravelRbacSuite\RbacSuiteServiceProvider;
 use Parth\LaravelRbacSuite\Tests\Fixtures\User;
 use PragmaRX\Google2FALaravel\ServiceProvider as Google2FAServiceProvider;
@@ -47,8 +46,26 @@ if (class_exists(\Tests\TestCase::class)) {
 
 abstract class TestCase extends PackageBaseTestCase
 {
+    /** This test's own copy of the Testbench skeleton app (null outside Testbench). */
+    private static ?string $appCopy = null;
+
+    /**
+     * Testbench boots every test from one shared skeleton app inside vendor/. rbac:install
+     * and vendor:publish write models, config, views and migrations into it, and the next
+     * test would load them. Each test gets a fresh copy instead.
+     */
+    public static function applicationBasePath()
+    {
+        return self::$appCopy ?? parent::applicationBasePath();
+    }
+
     protected function setUp(): void
     {
+        if (function_exists('Orchestra\Testbench\default_skeleton_path') && is_subclass_of($this, \Orchestra\Testbench\TestCase::class)) {
+            self::$appCopy = sys_get_temp_dir().'/rbac-suite-tests/'.uniqid('app', true);
+            (new \Illuminate\Filesystem\Filesystem)->copyDirectory(\Orchestra\Testbench\default_skeleton_path(), self::$appCopy);
+        }
+
         parent::setUp();
 
         if (isset($this->app) && ! $this->app->providerIsLoaded(RbacSuiteServiceProvider::class)) {
@@ -158,12 +175,21 @@ abstract class TestCase extends PackageBaseTestCase
         $app['config']->set('rbac-suite.user_model', 'App\\Models\\User');
     }
 
+    /**
+     * rbac:install publishes routes/web.php into the host app; load the same file here.
+     */
+    protected function defineWebRoutes($router): void
+    {
+        require dirname(__DIR__).'/routes/web.php';
+    }
+
     protected function tearDown(): void
     {
-        if (class_exists(AuthSetting::class)) {
-            AuthSetting::clearCache();
-        }
-
         parent::tearDown();
+
+        if (self::$appCopy) {
+            (new \Illuminate\Filesystem\Filesystem)->deleteDirectory(self::$appCopy);
+            self::$appCopy = null;
+        }
     }
 }

@@ -46,119 +46,55 @@ class PublishingAndCustomizationTest extends TestCase
     }
 
     /**
-     * Test 1: Verify all advertised publish tags exist in the service provider.
+     * Test 1: One publish tag, "rbac-suite", publishes everything (used by rbac:install).
      */
-    public function test_all_advertised_publish_tags_are_registered(): void
+    public function test_single_rbac_suite_publish_tag_is_registered(): void
     {
-        $tags = RbacSuiteServiceProvider::publishableGroups();
-
-        $expectedTags = [
-            'rbac-suite-config',
-            'rbac-suite-controllers',
-            'rbac-suite-models',
-            'rbac-suite-views',
-            'rbac-suite-routes',
-            'rbac-suite-migrations',
-            'rbac-suite-seeders',
-            'rbac-suite-assets',
-            'rbac-suite',
-            'rbac-suite-all',
-        ];
-
-        foreach ($expectedTags as $tag) {
-            $this->assertContains(
-                $tag,
-                $tags,
-                "The publish tag [{$tag}] must be registered by RbacSuiteServiceProvider."
-            );
-
-            $paths = RbacSuiteServiceProvider::pathsToPublish(RbacSuiteServiceProvider::class, $tag);
-            $this->assertNotEmpty(
-                $paths,
-                "The publish tag [{$tag}] must have mapped file destinations."
-            );
-        }
+        $this->assertContains('rbac-suite', RbacSuiteServiceProvider::publishableGroups());
+        $this->assertNotEmpty(RbacSuiteServiceProvider::pathsToPublish(RbacSuiteServiceProvider::class, 'rbac-suite'));
     }
 
     /**
-     * Test 2: Verify all source files mapped in publish tags actually exist on disk.
+     * Test 2: Every source file mapped in the publish tag exists on disk.
      */
     public function test_all_published_source_files_exist_on_disk(): void
     {
-        $expectedTags = [
-            'rbac-suite-config',
-            'rbac-suite-controllers',
-            'rbac-suite-models',
-            'rbac-suite-views',
-            'rbac-suite-routes',
-            'rbac-suite-migrations',
-            'rbac-suite-seeders',
-            'rbac-suite-assets',
-            'rbac-suite',
-            'rbac-suite-all',
-        ];
-
-        foreach ($expectedTags as $tag) {
-            $paths = RbacSuiteServiceProvider::pathsToPublish(RbacSuiteServiceProvider::class, $tag);
-            foreach ($paths as $source => $dest) {
-                $this->assertTrue(
-                    File::exists($source),
-                    "Source path [{$source}] for tag [{$tag}] must exist on disk."
-                );
-            }
+        foreach (RbacSuiteServiceProvider::pathsToPublish(RbacSuiteServiceProvider::class, 'rbac-suite') as $source => $dest) {
+            $this->assertTrue(File::exists($source), "Source path [{$source}] must exist on disk.");
         }
     }
 
     /**
-     * Test 3: Verify destination paths follow conventional Laravel locations.
+     * Test 3: Files are published to the normal Laravel locations.
      */
     public function test_published_destination_paths_follow_laravel_conventions(): void
     {
-        $configPaths = RbacSuiteServiceProvider::pathsToPublish(RbacSuiteServiceProvider::class, 'rbac-suite-config');
-        $this->assertContains(config_path('rbac-suite.php'), array_values($configPaths));
-        $this->assertContains(config_path('auth-pipeline.php'), array_values($configPaths));
+        $destinations = array_values(RbacSuiteServiceProvider::pathsToPublish(RbacSuiteServiceProvider::class, 'rbac-suite'));
 
-        $controllerPaths = RbacSuiteServiceProvider::pathsToPublish(RbacSuiteServiceProvider::class, 'rbac-suite-controllers');
-        $this->assertContains(app_path('Http/Controllers/Rbac'), array_values($controllerPaths));
-
-        $modelPaths = RbacSuiteServiceProvider::pathsToPublish(RbacSuiteServiceProvider::class, 'rbac-suite-models');
-        $this->assertContains(app_path('Models/Rbac'), array_values($modelPaths));
-
-        $viewPaths = RbacSuiteServiceProvider::pathsToPublish(RbacSuiteServiceProvider::class, 'rbac-suite-views');
-        $this->assertContains(resource_path('views'), array_values($viewPaths));
-
-        $routePaths = RbacSuiteServiceProvider::pathsToPublish(RbacSuiteServiceProvider::class, 'rbac-suite-routes');
-        $this->assertContains(base_path('routes/rbac.php'), array_values($routePaths));
-
-        $migrationPaths = RbacSuiteServiceProvider::pathsToPublish(RbacSuiteServiceProvider::class, 'rbac-suite-migrations');
-        $this->assertContains(database_path('migrations'), array_values($migrationPaths));
-
-        $seederPaths = RbacSuiteServiceProvider::pathsToPublish(RbacSuiteServiceProvider::class, 'rbac-suite-seeders');
-        $this->assertContains(database_path('seeders'), array_values($seederPaths));
-
-        $assetPaths = RbacSuiteServiceProvider::pathsToPublish(RbacSuiteServiceProvider::class, 'rbac-suite-assets');
-        $this->assertContains(public_path('vendor/rbac-suite'), array_values($assetPaths));
+        $this->assertContains(config_path('rbac-suite.php'), $destinations);
+        $this->assertContains(config_path('auth-pipeline.php'), $destinations);
+        $this->assertContains(base_path('routes/web.php'), $destinations);
+        $this->assertContains(resource_path('views'), $destinations);
+        $this->assertContains(public_path('vendor/rbac-suite'), $destinations);
+        $this->assertContains(database_path('migrations'), $destinations);
+        $this->assertContains(database_path('seeders'), $destinations);
     }
 
     /**
-     * Test 4: Verify RbacControllerResolver dynamically respects published application classes.
+     * Test 4: RbacControllerResolver returns exactly the class in config('rbac-suite.controllers').
      */
-    public function test_controller_resolver_prioritizes_custom_and_app_controllers(): void
+    public function test_controller_resolver_uses_configured_controllers(): void
     {
-        // 1. By default, returns package controller
-        $resolved = RbacControllerResolver::resolve(DashboardController::class);
-        $this->assertEquals(DashboardController::class, $resolved);
+        // 1. Without a config entry, the package controller runs
+        Config::set('rbac-suite.controllers', []);
+        $this->assertEquals(DashboardController::class, RbacControllerResolver::resolve(DashboardController::class));
 
         // 2. Short name resolution
-        $resolvedLogin = RbacControllerResolver::resolve('LoginController');
-        $this->assertEquals(LoginController::class, $resolvedLogin);
+        $this->assertEquals(LoginController::class, RbacControllerResolver::resolve('LoginController'));
 
-        // 3. Fallback when override class does not exist
-        Config::set('rbac-suite.controllers.DashboardController', 'App\\NonExistent\\Controller');
-        $this->assertEquals(
-            DashboardController::class,
-            RbacControllerResolver::resolve(DashboardController::class)
-        );
+        // 3. A config entry is used as-is (rbac:install points these at App\Http\Controllers\Rbac)
+        Config::set('rbac-suite.controllers.DashboardController', 'App\Http\Controllers\Rbac\DashboardController');
+        $this->assertEquals('App\Http\Controllers\Rbac\DashboardController', RbacControllerResolver::resolve(DashboardController::class));
     }
 
     /**
@@ -197,7 +133,7 @@ class PublishingAndCustomizationTest extends TestCase
     }
 
     /**
-     * Test 7: Verify dedicated route file routes/rbac.php is loaded and no duplicate routes exist.
+     * Test 7: Verify routes/web.php registers the expected named routes and no duplicate routes exist.
      */
     public function test_dedicated_route_file_registers_expected_named_routes(): void
     {

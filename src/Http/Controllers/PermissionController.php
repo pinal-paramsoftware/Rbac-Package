@@ -8,9 +8,9 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
+use Parth\LaravelRbacSuite\Models\Permission;
+use Parth\LaravelRbacSuite\Models\Role;
 use Parth\LaravelRbacSuite\Traits\ResolvesEncryptedId;
-use Spatie\Permission\Models\Permission;
-use Spatie\Permission\Models\Role;
 
 class PermissionController extends BaseController
 {

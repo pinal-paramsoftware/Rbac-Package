@@ -5,8 +5,8 @@ namespace Parth\LaravelRbacSuite\Http\Controllers\Auth;
 use Illuminate\Contracts\View\Factory;
 use Illuminate\Foundation\Auth\ResetsPasswords;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\Route;
 use Illuminate\View\View;
+use Parth\LaravelRbacSuite\Facades\RbacSuite;
 use Parth\LaravelRbacSuite\Http\Controllers\BaseController;
 use Parth\LaravelRbacSuite\Models\PasswordRule;
 
@@ -19,12 +19,7 @@ class ResetPasswordController extends BaseController
      */
     public function redirectTo(): string
     {
-        $homeRoute = config('rbac-suite.routes.home', 'home');
-        if (Route::has($homeRoute)) {
-            return route($homeRoute);
-        }
-
-        return '/';
+        return RbacSuite::dashboardUrl();
     }
 
     /**

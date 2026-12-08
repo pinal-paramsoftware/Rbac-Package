@@ -1,4 +1,4 @@
-@extends(\Parth\LaravelRbacSuite\RbacSuite::getLayout())
+@extends(rbac_view_name('layouts.master'))
 
 @section('title', 'User Master')
 
@@ -291,8 +291,6 @@
                             var statusHtml = '<span class="badge bg-danger">Inactive</span>';
                             if (d.status === 'Active') {
                                 statusHtml = '<span class="badge bg-success">Active</span>';
-                            } else if (d.status === 'Deleted') {
-                                statusHtml = '<span class="badge bg-secondary">Deleted</span>';
                             }
                             $('#viewUserStatus').html(statusHtml);
 
@@ -580,7 +578,7 @@
                         $badge.removeClass('opacity-50');
 
                         if (response && response.success) {
-                            var isActive = (String(response.is_active) === '1');
+                            var isActive = response.is_active === true;
                             $toggle.prop('checked', isActive);
 
                             if (isActive) {

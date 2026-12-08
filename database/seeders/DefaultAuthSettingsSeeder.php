@@ -13,21 +13,16 @@ class DefaultAuthSettingsSeeder extends Seeder
     public function run(): void
     {
         $defaultSettings = AuthSetting::defaultSettings();
-        $now = now();
 
         foreach ($defaultSettings as $setting) {
             $payload = array_merge($setting, [
-                'CreatedOn' => $now,
-                'UpdatedOn' => $now,
-                'IsActive' => 1,
+                'is_active' => 1,
             ]);
 
             AuthSetting::firstOrCreate(
-                ['AuthCode' => $setting['AuthCode']],
+                ['auth_code' => $setting['auth_code']],
                 $payload
             );
         }
-
-        AuthSetting::clearCache();
     }
 }

@@ -1,0 +1,55 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - php: '8.2'
+            laravel: '11'
+            testbench: '^9.0'
+          - php: '8.3'
+            laravel: '12'
+            testbench: '^10.0'
+          - php: '8.4'
+            laravel: '13'
+            testbench: '^11.0'
+
+    name: PHP ${{ matrix.php }} / Laravel ${{ matrix.laravel }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: gd, pdo_sqlite, sqlite3, mbstring
+          coverage: none
+
+      - name: Validate composer.json
+        run: composer validate --strict
+
+      # Laravel 11 is past its security-support date, so every 11.x release has an open
+      # advisory and Composer refuses to install it. Allow it here only to keep testing it.
+      - name: Allow Laravel 11 (end of life)
+        if: matrix.laravel == '11'
+        run: composer config audit.block-insecure false
+
+      - name: Install dependencies for Laravel ${{ matrix.laravel }}
+        run: |
+          composer require --dev "orchestra/testbench:${{ matrix.testbench }}" --no-update --no-interaction
+          composer update --prefer-dist --no-interaction --no-progress
+
+      - name: Lint PHP files
+        run: find src config database routes tests -name '*.php' -print0 | xargs -0 -n1 php -l > /dev/null
+
+      - name: Run tests
+        run: vendor/bin/phpunit

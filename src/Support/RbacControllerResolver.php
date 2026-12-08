@@ -38,46 +38,15 @@ class RbacControllerResolver
     ];
 
     /**
-     * Resolve the active controller class name (custom application override or package default).
-     *
-     * Resolution order:
-     * 1. Explicit configuration mapping in `config('rbac-suite.controllers')`
-     * 2. Published controller in `App\Http\Controllers\Rbac\...`
-     * 3. Package fallback controller
+     * The controller class that runs: exactly what config('rbac-suite.controllers') says
+     * (rbac:install points it at the copies in App\Http\Controllers\Rbac).
+     * Nothing is guessed; without an entry the package controller runs.
      */
     public static function resolve(string $controllerClassOrAlias): string
     {
         $packageClass = static::$packageClasses[$controllerClassOrAlias] ?? $controllerClassOrAlias;
-        $shortName = class_basename($packageClass);
 
-        // 1. Explicit config override (by full class name, alias, or short name)
-        $configured = config("rbac-suite.controllers.{$packageClass}")
-            ?? config("rbac-suite.controllers.{$shortName}")
-            ?? config("rbac-suite.controllers.{$controllerClassOrAlias}");
-
-        if (! empty($configured) && class_exists($configured)) {
-            return $configured;
-        }
-
-        // 2. Published application controller under App\Http\Controllers\Rbac\...
-        $prefix = 'Parth\\LaravelRbacSuite\\Http\\Controllers\\';
-        if (str_starts_with($packageClass, $prefix)) {
-            $relative = substr($packageClass, strlen($prefix));
-            $appClass = 'App\\Http\\Controllers\\Rbac\\'.$relative;
-
-            if (class_exists($appClass)) {
-                return $appClass;
-            }
-        }
-
-        // Direct App\Http\Controllers\Rbac\{ShortName} check
-        $directAppClass = 'App\\Http\\Controllers\\Rbac\\'.$shortName;
-        if (class_exists($directAppClass)) {
-            return $directAppClass;
-        }
-
-        // 3. Fallback to package vendor controller
-        return $packageClass;
+        return config('rbac-suite.controllers.'.class_basename($packageClass)) ?: $packageClass;
     }
 
     /**

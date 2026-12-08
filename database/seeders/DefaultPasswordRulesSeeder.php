@@ -2,7 +2,6 @@
 
 namespace Parth\LaravelRbacSuite\Database\Seeders;
 
-use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 use Parth\LaravelRbacSuite\Models\PasswordRule;
 
@@ -13,53 +12,49 @@ class DefaultPasswordRulesSeeder extends Seeder
      */
     public function run(): void
     {
-        $now = Carbon::now();
 
         $rules = [
             [
-                'RuleCode' => PasswordRule::RULE_MIN_LENGTH,
-                'RuleName' => 'Minimum Length',
-                'RuleValue' => 8,
-                'IsEnabled' => 0,
-                'IsActive' => 1,
+                'rule_code' => PasswordRule::RULE_MIN_LENGTH,
+                'rule_name' => 'Minimum Length',
+                'rule_value' => 8,
+                'is_enabled' => 0,
+                'is_active' => 1,
             ],
             [
-                'RuleCode' => PasswordRule::RULE_UPPERCASE,
-                'RuleName' => 'Uppercase Letters',
-                'RuleValue' => 1,
-                'IsEnabled' => 0,
-                'IsActive' => 1,
+                'rule_code' => PasswordRule::RULE_UPPERCASE,
+                'rule_name' => 'Uppercase Letters',
+                'rule_value' => 1,
+                'is_enabled' => 0,
+                'is_active' => 1,
             ],
             [
-                'RuleCode' => PasswordRule::RULE_LOWERCASE,
-                'RuleName' => 'Lowercase Letters',
-                'RuleValue' => 1,
-                'IsEnabled' => 0,
-                'IsActive' => 1,
+                'rule_code' => PasswordRule::RULE_LOWERCASE,
+                'rule_name' => 'Lowercase Letters',
+                'rule_value' => 1,
+                'is_enabled' => 0,
+                'is_active' => 1,
             ],
             [
-                'RuleCode' => PasswordRule::RULE_NUMBER,
-                'RuleName' => 'Numbers',
-                'RuleValue' => 1,
-                'IsEnabled' => 0,
-                'IsActive' => 1,
+                'rule_code' => PasswordRule::RULE_NUMBER,
+                'rule_name' => 'Numbers',
+                'rule_value' => 1,
+                'is_enabled' => 0,
+                'is_active' => 1,
             ],
             [
-                'RuleCode' => PasswordRule::RULE_SPECIAL_CHAR,
-                'RuleName' => 'Special Characters',
-                'RuleValue' => 1,
-                'IsEnabled' => 0,
-                'IsActive' => 1,
+                'rule_code' => PasswordRule::RULE_SPECIAL_CHAR,
+                'rule_name' => 'Special Characters',
+                'rule_value' => 1,
+                'is_enabled' => 0,
+                'is_active' => 1,
             ],
         ];
 
         foreach ($rules as $rule) {
             PasswordRule::firstOrCreate(
-                ['RuleCode' => $rule['RuleCode']],
-                array_merge($rule, [
-                    'CreatedOn' => $now,
-                    'UpdatedOn' => $now,
-                ])
+                ['rule_code' => $rule['rule_code']],
+                $rule
             );
         }
 

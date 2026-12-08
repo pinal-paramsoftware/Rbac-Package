@@ -1,4 +1,4 @@
-@extends(\Parth\LaravelRbacSuite\RbacSuite::getLayout())
+@extends(rbac_view_name('layouts.master'))
 
 @php
     $isEditMode = (isset($isEdit) && $isEdit) || (isset($user) && $user->exists);
@@ -69,16 +69,17 @@
                             <div class="col-md-4 mb-3">
                                 <label for="mobile_number" class="form-label">Mobile Number</label>
                                 <input type="text"
-                                       class="form-control onlyNumber @error('mobile_number') is-invalid @enderror"
+                                       class="form-control @error('mobile_number') is-invalid @enderror"
                                        id="mobile_number"
                                        name="mobile_number"
                                        value="{{ old('mobile_number', $user->mobile_number ?? '') }}"
-                                       placeholder="Enter 10-digit mobile number"
-                                       maxlength="15">
+                                       placeholder="+14155552671"
+                                       inputmode="tel"
+                                       maxlength="16">
                                 @error('mobile_number')
                                     <div class="invalid-feedback">{{ $message }}</div>
                                 @enderror
-                                <small class="form-text text-muted">Optional: 10 digits starting 6-9, with optional +91.</small>
+                                <small class="form-text text-muted">Optional: 8 to 15 digits with the country code, e.g. +14155552671.</small>
                             </div>
 
                             {{-- Role --}}
@@ -110,8 +111,8 @@
                                         id="is_active"
                                         name="is_active"
                                         {{ $isTargetAdmin ? 'disabled' : 'required' }}>
-                                    <option value="1" {{ old('is_active', (string) ($user->is_active ?? '1')) === '1' ? 'selected' : '' }}>Active</option>
-                                    <option value="0" {{ old('is_active', (string) ($user->is_active ?? '1')) === '0' ? 'selected' : '' }}>Inactive</option>
+                                    <option value="1" {{ old('is_active', ($user->is_active ?? true) ? '1' : '0') === '1' ? 'selected' : '' }}>Active</option>
+                                    <option value="0" {{ old('is_active', ($user->is_active ?? true) ? '1' : '0') === '0' ? 'selected' : '' }}>Inactive</option>
                                 </select>
                                 @if ($isTargetAdmin)
                                     <small class="form-text text-muted">Admin status cannot be modified.</small>

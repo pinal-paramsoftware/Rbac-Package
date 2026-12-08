@@ -6,9 +6,9 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Parth\LaravelRbacSuite\Models\UserDevice;
-use Parth\LaravelRbacSuite\Models\UserTwoFactor;
+use Parth\LaravelRbacSuite\Support\RbacModelResolver;
 use Spatie\Permission\Traits\HasRoles;
+use Parth\LaravelRbacSuite\Facades\RbacSuite;
 
 trait HasRbacUser
 {
@@ -24,7 +24,7 @@ trait HasRbacUser
             'mobile_verified_at' => 'datetime',
             'deleted_at' => 'datetime',
             'password_updated_at' => 'datetime',
-            'is_active' => 'string',
+            'is_active' => 'boolean',
         ]);
     }
 
@@ -70,7 +70,7 @@ trait HasRbacUser
      */
     public function isActive(): bool
     {
-        return (string) $this->is_active === '1';
+        return (bool) $this->is_active;
     }
 
     /**
@@ -94,7 +94,7 @@ trait HasRbacUser
      */
     public function twoFactor(): HasOne
     {
-        return $this->hasOne(UserTwoFactor::class, 'user_id');
+        return $this->hasOne(RbacModelResolver::resolve('user_two_factor'), 'user_id');
     }
 
     /**
@@ -102,7 +102,7 @@ trait HasRbacUser
      */
     public function devices(): HasMany
     {
-        return $this->hasMany(UserDevice::class, 'user_id');
+        return $this->hasMany(RbacModelResolver::resolve('user_device'), 'user_id');
     }
 
     /**
@@ -110,7 +110,7 @@ trait HasRbacUser
      */
     public function creator(): BelongsTo
     {
-        return $this->belongsTo(config('rbac-suite.user_model', static::class), 'created_id');
+        return $this->belongsTo(RbacSuite::userModel(), 'created_id');
     }
 
     /**
@@ -118,7 +118,7 @@ trait HasRbacUser
      */
     public function updater(): BelongsTo
     {
-        return $this->belongsTo(config('rbac-suite.user_model', static::class), 'updated_id');
+        return $this->belongsTo(RbacSuite::userModel(), 'updated_id');
     }
 
     /**
@@ -126,7 +126,7 @@ trait HasRbacUser
      */
     public function deleter(): BelongsTo
     {
-        return $this->belongsTo(config('rbac-suite.user_model', static::class), 'deleted_id');
+        return $this->belongsTo(RbacSuite::userModel(), 'deleted_id');
     }
 
     /**
@@ -134,6 +134,6 @@ trait HasRbacUser
      */
     public function passwordUpdater(): BelongsTo
     {
-        return $this->belongsTo(config('rbac-suite.user_model', static::class), 'password_updated_id');
+        return $this->belongsTo(RbacSuite::userModel(), 'password_updated_id');
     }
 }

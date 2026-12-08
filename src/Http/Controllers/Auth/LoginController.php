@@ -22,8 +22,6 @@ use Parth\LaravelRbacSuite\Models\AuthSetting;
 use Parth\LaravelRbacSuite\Models\EmailLoginOtp;
 use Parth\LaravelRbacSuite\Models\UserTwoFactor;
 use Parth\LaravelRbacSuite\Services\DeviceAuthorizationService;
-use Parth\LaravelRbacSuite\Services\MobileOtpSmsGatewayService;
-use Parth\LaravelRbacSuite\Services\WhatsAppOtpGatewayService;
 use Parth\LaravelRbacSuite\Support\CaptchaConfiguration;
 use Parth\LaravelRbacSuite\Support\CaptchaSettings;
 use Parth\LaravelRbacSuite\Support\EmailOtpMailConfiguration;
@@ -31,23 +29,19 @@ use Parth\LaravelRbacSuite\Support\EmailOtpSmtpSettings;
 use Parth\LaravelRbacSuite\Support\MobileOtpSmsConfiguration;
 use Parth\LaravelRbacSuite\Support\WhatsAppOtpConfiguration;
 use PragmaRX\Google2FA\Google2FA;
+use Parth\LaravelRbacSuite\Facades\RbacSuite;
 
 class LoginController extends BaseController
 {
     use AuthenticatesUsers;
 
-    private const CAPTCHA_SESSION_KEY = 'captcha_challenge';
+    protected const CAPTCHA_SESSION_KEY = 'captcha_challenge';
 
-    private const CAPTCHA_EXPIRY_SECONDS = 120;
+    protected const CAPTCHA_EXPIRY_SECONDS = 120;
 
-    private const TWO_FACTOR_CHALLENGE_SESSION_KEY = 'twofa_challenge';
+    protected const TWO_FACTOR_CHALLENGE_SESSION_KEY = 'twofa_challenge';
 
     protected $redirectTo = '/otp-verify';
-
-    protected function getUserModelClass(): string
-    {
-        return config('rbac-suite.user_model', 'App\\Models\\User');
-    }
 
     protected function authView(string $viewName, array $data = [])
     {
@@ -56,19 +50,12 @@ class LoginController extends BaseController
 
     protected Google2FA $google2fa;
 
-    private static array $authSettingsCache = [];
-
     public function __construct(
         protected ?DeviceAuthorizationService $deviceAuthorizationService = null,
     ) {
         $this->deviceAuthorizationService ??= app(DeviceAuthorizationService::class);
         $this->middleware('guest')->except('logout');
         $this->google2fa = new Google2FA;
-    }
-
-    public static function resetSettingsCache(): void
-    {
-        self::$authSettingsCache = [];
     }
 
     /**
@@ -88,61 +75,59 @@ class LoginController extends BaseController
 
     public function generateCaptcha()
     {
-        $captchaEnabled = $this->isAuthEnabled(AuthSetting::CODE_CAPTCHA);
-        if (! $captchaEnabled) {
-            $img = imagecreate(120, 40);
-            imagecolorallocate($img, 255, 255, 255);
-            header('Content-Type: image/png');
-            imagepng($img);
-            imagedestroy($img);
-
-            return;
-        }
-
-        CaptchaSettings::apply();
-
-        $configValidation = CaptchaConfiguration::validate();
-        if (! $configValidation['valid']) {
-            session()->forget(self::CAPTCHA_SESSION_KEY);
-            Log::error('Captcha generation failed: '.$configValidation['message']);
-            $img = imagecreate(120, 40);
-            imagecolorallocate($img, 255, 255, 255);
-            header('Content-Type: image/png');
-            imagepng($img);
-            imagedestroy($img);
-
-            return;
-        }
-
-        $code = strtoupper(Str::random(5));
-        session([
-            self::CAPTCHA_SESSION_KEY => [
-                'code' => $code,
-                'generated_at' => now()->timestamp,
-                'used_at' => null,
-            ],
-        ]);
-
+        // white 120x40 image; stays blank when captcha is off or misconfigured
         $img = imagecreate(120, 40);
         imagecolorallocate($img, 255, 255, 255);
-        $txt = imagecolorallocate($img, 60, 60, 60);
 
-        for ($i = 0; $i < 80; $i++) {
-            imagesetpixel(
-                $img,
-                rand(0, 120),
-                rand(0, 40),
-                imagecolorallocate($img, rand(0, 255), rand(0, 255), rand(0, 255))
-            );
+        $captchaEnabled = $this->isAuthEnabled(AuthSetting::CODE_CAPTCHA);
+        if ($captchaEnabled) {
+            CaptchaSettings::apply();
+
+            $configValidation = CaptchaConfiguration::validate();
+            if (! $configValidation['valid']) {
+                session()->forget(static::CAPTCHA_SESSION_KEY);
+                Log::error('Captcha generation failed: '.$configValidation['message']);
+                $captchaEnabled = false;
+            }
         }
 
-        for ($i = 0; $i < strlen($code); $i++) {
-            imagestring($img, 5, 20 + ($i * 18), 10, $code[$i], $txt);
+        if ($captchaEnabled) {
+            $code = strtoupper(Str::random(5));
+            session([
+                static::CAPTCHA_SESSION_KEY => [
+                    'code' => $code,
+                    'generated_at' => now()->timestamp,
+                    'used_at' => null,
+                ],
+            ]);
+
+            $txt = imagecolorallocate($img, 60, 60, 60);
+
+            for ($i = 0; $i < 80; $i++) {
+                imagesetpixel(
+                    $img,
+                    rand(0, 120),
+                    rand(0, 40),
+                    imagecolorallocate($img, rand(0, 255), rand(0, 255), rand(0, 255))
+                );
+            }
+
+            for ($i = 0; $i < strlen($code); $i++) {
+                imagestring($img, 5, 20 + ($i * 18), 10, $code[$i], $txt);
+            }
         }
 
-        header('Content-Type: image/png');
+        // capture the PNG bytes instead of printing them, so Laravel sends the
+        // response itself (headers, session cookie, middleware, tests all work)
+        ob_start();
         imagepng($img);
-        imagedestroy($img);
+        $png = ob_get_clean();
+
+        return response($png, 200, [
+            'Content-Type' => 'image/png',
+            // a new code every time: the browser must not reuse an old image
+            'Cache-Control' => 'no-store, no-cache, must-revalidate',
+        ]);
     }
 
     protected function validateLogin(Request $request)
@@ -168,9 +153,9 @@ class LoginController extends BaseController
         }
     }
 
-    private function validateCaptchaResponse(string $submittedCaptcha): void
+    protected function validateCaptchaResponse(string $submittedCaptcha): void
     {
-        $challenge = session(self::CAPTCHA_SESSION_KEY);
+        $challenge = session(static::CAPTCHA_SESSION_KEY);
 
         if (! is_array($challenge)) {
             $this->failCaptchaValidation('Captcha verification service is unavailable. Please refresh captcha and try again.');
@@ -181,18 +166,18 @@ class LoginController extends BaseController
         $usedAt = $challenge['used_at'] ?? null;
 
         if (! is_string($expectedCaptcha) || trim($expectedCaptcha) === '' || ! is_numeric($generatedAt)) {
-            session()->forget(self::CAPTCHA_SESSION_KEY);
+            session()->forget(static::CAPTCHA_SESSION_KEY);
             $this->failCaptchaValidation('Captcha configuration is incomplete. Please refresh captcha and try again.');
         }
 
         if (! is_null($usedAt)) {
-            session()->forget(self::CAPTCHA_SESSION_KEY);
+            session()->forget(static::CAPTCHA_SESSION_KEY);
             $this->failCaptchaValidation('Captcha response has already been used. Please refresh captcha and try again.');
         }
 
         $issuedAt = (int) $generatedAt;
-        if ($issuedAt <= 0 || (now()->timestamp - $issuedAt) > self::CAPTCHA_EXPIRY_SECONDS) {
-            session()->forget(self::CAPTCHA_SESSION_KEY);
+        if ($issuedAt <= 0 || (now()->timestamp - $issuedAt) > static::CAPTCHA_EXPIRY_SECONDS) {
+            session()->forget(static::CAPTCHA_SESSION_KEY);
             $this->failCaptchaValidation('Captcha has expired. Please refresh captcha and try again.');
         }
 
@@ -200,12 +185,12 @@ class LoginController extends BaseController
         $normalizedExpectedCaptcha = strtoupper(trim($expectedCaptcha));
 
         if ($normalizedSubmittedCaptcha === '' || ! hash_equals($normalizedExpectedCaptcha, $normalizedSubmittedCaptcha)) {
-            session()->forget(self::CAPTCHA_SESSION_KEY);
+            session()->forget(static::CAPTCHA_SESSION_KEY);
             $this->failCaptchaValidation('Invalid captcha.');
         }
 
         session([
-            self::CAPTCHA_SESSION_KEY => [
+            static::CAPTCHA_SESSION_KEY => [
                 'code' => $normalizedExpectedCaptcha,
                 'generated_at' => $issuedAt,
                 'used_at' => now()->timestamp,
@@ -213,7 +198,7 @@ class LoginController extends BaseController
         ]);
     }
 
-    private function failCaptchaValidation(string $message): void
+    protected function failCaptchaValidation(string $message): void
     {
         throw ValidationException::withMessages([
             'captcha' => [$message],
@@ -222,10 +207,10 @@ class LoginController extends BaseController
 
     protected function attemptLogin(Request $request)
     {
-        $user = $this->getUserModelClass()::where($this->username(), $request->input($this->username()))->first();
+        $user = RbacSuite::userModel()::where($this->username(), $request->input($this->username()))->first();
 
         if ($user && Hash::check((string) $request->input('password'), $user->password)) {
-            if ((string) $user->is_active === '0') {
+            if (! $user->is_active) {
                 session()->flash('error', 'Your account is inactive. Please contact the administrator.');
 
                 throw ValidationException::withMessages([
@@ -241,7 +226,7 @@ class LoginController extends BaseController
 
     protected function authenticated(Request $request, $user)
     {
-        if ((string) $user->is_active === '0') {
+        if (! $user->is_active) {
             Auth::logout();
             $request->session()->invalidate();
             $request->session()->regenerateToken();
@@ -389,7 +374,7 @@ class LoginController extends BaseController
             return $this->redirectToLogin();
         }
 
-        $twoFactorRecord = UserTwoFactor::where('emp_id', $user->id)->first();
+        $twoFactorRecord = UserTwoFactor::where('user_id', $user->id)->first();
         if ($twoFactorRecord && $twoFactorRecord->is_enabled) {
             session(['twofa_secret' => $twoFactorRecord->secret_key]);
         }
@@ -604,7 +589,7 @@ class LoginController extends BaseController
         ]);
     }
 
-    private function clearAuthSession(): void
+    protected function clearAuthSession(): void
     {
         session()->forget([
             'otp_user_id',
@@ -618,11 +603,11 @@ class LoginController extends BaseController
             'twofa_qr_code',
             'is_first_time_2fa',
             'show_verify_screen',
-            self::TWO_FACTOR_CHALLENGE_SESSION_KEY,
+            static::TWO_FACTOR_CHALLENGE_SESSION_KEY,
         ]);
     }
 
-    private function redirectToLogin()
+    protected function redirectToLogin()
     {
         $this->clearAuthSession();
 
@@ -1081,8 +1066,8 @@ class LoginController extends BaseController
         }
 
         $userId = session('otp_user_id');
-        $user = $this->getUserModelClass()::find($userId);
-        if (! $user || (string) $user->is_active === '0') {
+        $user = RbacSuite::userModel()::find($userId);
+        if (! $user || ! $user->is_active) {
             Auth::logout();
             $this->clearAuthSession();
             Session::flash('error', 'Your account is inactive. Please contact the administrator.');
@@ -1116,7 +1101,7 @@ class LoginController extends BaseController
             return $this->showVerifyScreen($user);
         }
 
-        $twoFactorRecord = UserTwoFactor::where('emp_id', $user->id)->first();
+        $twoFactorRecord = UserTwoFactor::where('user_id', $user->id)->first();
         if ($twoFactorRecord && $twoFactorRecord->is_enabled == 1) {
             return $this->showVerifyScreen($user);
         }
@@ -1124,7 +1109,7 @@ class LoginController extends BaseController
         return $this->showSetupScreen($user);
     }
 
-    private function showSetupScreen($user)
+    protected function showSetupScreen($user)
     {
         $secret = $this->google2fa->generateSecretKey();
         session(['twofa_secret' => $secret]);
@@ -1136,11 +1121,11 @@ class LoginController extends BaseController
         ]);
     }
 
-    private function showVerifyScreen($user)
+    protected function showVerifyScreen($user)
     {
         $secret = session('twofa_secret');
         if (! $secret) {
-            $twoFactorRecord = UserTwoFactor::where('emp_id', $user->id)->first();
+            $twoFactorRecord = UserTwoFactor::where('user_id', $user->id)->first();
             if ($twoFactorRecord && $twoFactorRecord->secret_key) {
                 $secret = $twoFactorRecord->secret_key;
                 session(['twofa_secret' => $secret]);
@@ -1178,8 +1163,8 @@ class LoginController extends BaseController
         }
 
         $userId = session('otp_user_id');
-        $user = $this->getUserModelClass()::find($userId);
-        if (! $user || (string) $user->is_active === '0') {
+        $user = RbacSuite::userModel()::find($userId);
+        if (! $user || ! $user->is_active) {
             Auth::logout();
             $this->clearAuthSession();
             Session::flash('error', 'Your account is inactive. Please contact the administrator.');
@@ -1262,7 +1247,7 @@ class LoginController extends BaseController
 
         $secret = session('twofa_secret');
         if (! $secret) {
-            $twoFactorRecord = UserTwoFactor::where('emp_id', $user->id)->first();
+            $twoFactorRecord = UserTwoFactor::where('user_id', $user->id)->first();
             if ($twoFactorRecord && $twoFactorRecord->secret_key) {
                 $secret = $twoFactorRecord->secret_key;
                 session(['twofa_secret' => $secret]);
@@ -1277,7 +1262,7 @@ class LoginController extends BaseController
         }
 
         $window = 1;
-        $twoFactorRecord = UserTwoFactor::where('emp_id', $user->id)->first();
+        $twoFactorRecord = UserTwoFactor::where('user_id', $user->id)->first();
         $recordedWindow = (int) ($twoFactorRecord->last_verified_window ?? 0);
         $verificationResult = $twoFactorRecord
             ? $this->google2fa->verifyKeyNewer($secret, (string) $request->code, $recordedWindow, $window)
@@ -1305,7 +1290,7 @@ class LoginController extends BaseController
 
         if (! $twoFactorRecord || $twoFactorRecord->is_enabled != 1) {
             $twoFactorRecord = UserTwoFactor::updateOrCreate(
-                ['emp_id' => $user->id],
+                ['user_id' => $user->id],
                 [
                     'secret_key' => $secret,
                     'is_enabled' => 1,
@@ -1339,10 +1324,10 @@ class LoginController extends BaseController
     {
         $setting = $this->getAuthSetting($authCode);
 
-        return $setting !== null && (int) $setting->IsEnabled === 1;
+        return $setting !== null && (int) $setting->is_enabled === 1;
     }
 
-    private function issueOtpChallenge(Model $user, string $authCode, bool $enforceResendWindow): array
+    protected function issueOtpChallenge(Model $user, string $authCode, bool $enforceResendWindow): array
     {
         $challengeKey = $this->otpChallengeKey($user->id, $authCode);
         $now = now();
@@ -1378,7 +1363,7 @@ class LoginController extends BaseController
 
             $otp = $this->generateOtpCode($authCode);
             $payload = [
-                'emp_id' => $user->id,
+                'user_id' => $user->id,
                 'email' => $this->getOtpRecipientIdentifier($user, $authCode),
                 'otp_type' => $authCode,
                 'otp_hash' => Hash::make($otp),
@@ -1402,7 +1387,7 @@ class LoginController extends BaseController
         });
     }
 
-    private function verifyOtpChallenge(int $userId, string $authCode, string $submittedOtp): array
+    protected function verifyOtpChallenge(int $userId, string $authCode, string $submittedOtp): array
     {
         $challengeKey = $this->otpChallengeKey($userId, $authCode);
         $maxAttempts = $this->getAttemptLimit($authCode);
@@ -1446,27 +1431,27 @@ class LoginController extends BaseController
         });
     }
 
-    private function getOtpChallengeForUpdate(int $userId, string $authCode): ?EmailLoginOtp
+    protected function getOtpChallengeForUpdate(int $userId, string $authCode): ?EmailLoginOtp
     {
         return EmailLoginOtp::where('challenge_key', $this->otpChallengeKey($userId, $authCode))->first();
     }
 
-    private function otpChallengeKey(int $userId, string $authCode): string
+    protected function otpChallengeKey(int $userId, string $authCode): string
     {
         return sprintf('otp:%d:%s', $userId, $authCode);
     }
 
-    private function otpResendRateLimitKey(int $userId, string $authCode): string
+    protected function otpResendRateLimitKey(int $userId, string $authCode): string
     {
         return sprintf('otp-resend:%d:%s', $userId, $authCode);
     }
 
-    private function twoFactorRateLimitKey(int $userId): string
+    protected function twoFactorRateLimitKey(int $userId): string
     {
         return sprintf('twofa:%d', $userId);
     }
 
-    private function invalidateOtpChallenge(int $userId, string $authCode): void
+    protected function invalidateOtpChallenge(int $userId, string $authCode): void
     {
         EmailLoginOtp::where('challenge_key', $this->otpChallengeKey($userId, $authCode))
             ->update([
@@ -1475,39 +1460,33 @@ class LoginController extends BaseController
             ]);
     }
 
-    private function sendEmailOtp(Model $user, string $otp): void
+    protected function sendEmailOtp(Model $user, string $otp): void
     {
         $email = $this->getUserEmail($user);
         if ($email === '') {
             throw new \RuntimeException('User email is not available.');
         }
 
-        EmailOtpSmtpSettings::apply();
+        $from = EmailOtpSmtpSettings::from();
 
-        $fromAddress = (string) config('mail.from.address');
-        $fromName = (string) config('mail.from.name');
-
-        $emailView = rbac_view_name('emails.otp');
-
-        Mail::send($emailView, [
+        Mail::mailer(EmailOtpSmtpSettings::mailer())->send(rbac_view_name('emails.otp'), [
             'user' => $user,
             'otp' => $otp,
             'expiry' => $this->getExpiryMinutes(AuthSetting::CODE_EMAIL_OTP),
             'attempts' => $this->getAttemptLimit(AuthSetting::CODE_EMAIL_OTP),
-        ], function ($message) use ($email, $fromAddress, $fromName): void {
-            if ($fromAddress !== '' && method_exists($message, 'from')) {
-                $message->from($fromAddress, $fromName !== '' ? $fromName : null);
-            }
-            $message->to($email)->subject('Your OTP Code');
+        ], function ($message) use ($email, $from): void {
+            $message->from($from['address'], $from['name'] !== '' ? $from['name'] : null)
+                ->to($email)
+                ->subject('Your OTP Code');
         });
     }
 
-    private function generateOtpCode(string $authCode): string
+    protected function generateOtpCode(string $authCode): string
     {
         return (string) random_int(100000, 999999);
     }
 
-    private function generateQRCode($user, $secret)
+    protected function generateQRCode($user, $secret)
     {
         try {
             $appName = rawurlencode(config('app.name', 'My Application'));
@@ -1522,7 +1501,7 @@ class LoginController extends BaseController
         }
     }
 
-    private function maskEmail($email)
+    protected function maskEmail($email)
     {
         if (! $email) {
             return 'your email';
@@ -1547,12 +1526,12 @@ class LoginController extends BaseController
         return $maskedUsername.'@'.$maskedDomain;
     }
 
-    private function getUserEmail(Model $user): string
+    protected function getUserEmail(Model $user): string
     {
         return (string) ($user->Email ?? $user->email ?? '');
     }
 
-    private function getOtpRecipientIdentifier(Model $user, string $authCode): string
+    protected function getOtpRecipientIdentifier(Model $user, string $authCode): string
     {
         if (in_array($authCode, [AuthSetting::CODE_MOBILE_OTP, AuthSetting::CODE_WHATSAPP_OTP], true)) {
             return $this->getUserMobileNumber($user);
@@ -1561,7 +1540,7 @@ class LoginController extends BaseController
         return $this->getUserEmail($user);
     }
 
-    private function getUserMobileNumber(Model $user): string
+    protected function getUserMobileNumber(Model $user): string
     {
         $mobile = (string) ($user->mobile_number ?? $user->MobileNumber ?? '');
 
@@ -1571,7 +1550,7 @@ class LoginController extends BaseController
     /**
      * @return array{valid: bool, message: string}
      */
-    private function validateMobileOtpReadiness(Model $user): array
+    protected function validateMobileOtpReadiness(Model $user): array
     {
         $mobileNumber = $this->getUserMobileNumber($user);
         if ($mobileNumber === '') {
@@ -1581,7 +1560,7 @@ class LoginController extends BaseController
             ];
         }
 
-        if (! preg_match('/^\+?[1-9]\d{7,14}$/', $mobileNumber)) {
+        if (! preg_match(config('rbac-suite.mobile_number_regex'), $mobileNumber)) {
             return [
                 'valid' => false,
                 'message' => 'Registered mobile number format is invalid.',
@@ -1609,7 +1588,7 @@ class LoginController extends BaseController
     /**
      * @return array{valid: bool, message: string}
      */
-    private function validateWhatsAppOtpReadiness(Model $user): array
+    protected function validateWhatsAppOtpReadiness(Model $user): array
     {
         $mobileNumber = $this->getUserMobileNumber($user);
         if ($mobileNumber === '') {
@@ -1619,7 +1598,7 @@ class LoginController extends BaseController
             ];
         }
 
-        if (! preg_match('/^\+?[1-9]\d{7,14}$/', $mobileNumber)) {
+        if (! preg_match(config('rbac-suite.mobile_number_regex'), $mobileNumber)) {
             return [
                 'valid' => false,
                 'message' => 'Registered mobile number format is invalid.',
@@ -1647,7 +1626,7 @@ class LoginController extends BaseController
     /**
      * @return array{success: bool, error?: string}
      */
-    private function sendMobileOtp(Model $user, string $otp): array
+    protected function sendMobileOtp(Model $user, string $otp): array
     {
         $mobileNumber = $this->getUserMobileNumber($user);
         if ($mobileNumber === '') {
@@ -1657,7 +1636,7 @@ class LoginController extends BaseController
             ];
         }
 
-        $result = app(MobileOtpSmsGatewayService::class)->sendOtp($mobileNumber, $otp);
+        $result = RbacSuite::otpGateway('sms')->sendOtp($mobileNumber, $otp);
         if (! $result['success']) {
             Log::warning('Failed to send mobile OTP through gateway', [
                 'user_id' => $user->id,
@@ -1671,7 +1650,7 @@ class LoginController extends BaseController
     /**
      * @return array{success: bool, error?: string}
      */
-    private function sendWhatsAppOtp(Model $user, string $otp): array
+    protected function sendWhatsAppOtp(Model $user, string $otp): array
     {
         $mobileNumber = $this->getUserMobileNumber($user);
         if ($mobileNumber === '') {
@@ -1681,7 +1660,7 @@ class LoginController extends BaseController
             ];
         }
 
-        $result = app(WhatsAppOtpGatewayService::class)->sendOtp($mobileNumber, $otp);
+        $result = RbacSuite::otpGateway('whatsapp')->sendOtp($mobileNumber, $otp);
         if (! $result['success']) {
             Log::warning('Failed to send WhatsApp OTP through gateway', [
                 'user_id' => $user->id,
@@ -1692,15 +1671,15 @@ class LoginController extends BaseController
         return $result;
     }
 
-    private function getChallengeUser(): ?Model
+    protected function getChallengeUser(): ?Model
     {
         $userId = (int) session('otp_user_id');
         if ($userId <= 0) {
             return null;
         }
 
-        $user = $this->getUserModelClass()::find($userId);
-        if (! $user || (string) $user->is_active === '0') {
+        $user = RbacSuite::userModel()::find($userId);
+        if (! $user || ! $user->is_active) {
             $this->clearAuthSession();
             Session::flash('error', 'Your account is inactive. Please contact the administrator.');
 
@@ -1710,7 +1689,7 @@ class LoginController extends BaseController
         return $user;
     }
 
-    private function startVerificationFlow()
+    protected function startVerificationFlow()
     {
         if ($this->isAuthEnabled(AuthSetting::CODE_EMAIL_OTP)) {
             return redirect()->route('otp.form');
@@ -1731,7 +1710,7 @@ class LoginController extends BaseController
         return $this->completeLogin();
     }
 
-    private function checkAndRedirectToNextStep()
+    protected function checkAndRedirectToNextStep()
     {
         if ($this->isAuthEnabled(AuthSetting::CODE_EMAIL_OTP) && ! session('email_verified')) {
             return redirect()->route('otp.form');
@@ -1752,7 +1731,7 @@ class LoginController extends BaseController
         return $this->completeLogin();
     }
 
-    private function completeLogin()
+    protected function completeLogin()
     {
         $userId = session('otp_user_id');
         if (! $userId) {
@@ -1779,8 +1758,8 @@ class LoginController extends BaseController
             return redirect()->route('twofa.form');
         }
 
-        $user = $this->getUserModelClass()::find($userId);
-        if (! $user || (string) $user->is_active === '0') {
+        $user = RbacSuite::userModel()::find($userId);
+        if (! $user || ! $user->is_active) {
             Auth::logout();
             $this->clearAuthSession();
             Session::flash('error', 'Your account is inactive. Please contact the administrator.');
@@ -1798,78 +1777,62 @@ class LoginController extends BaseController
 
         // Clear any stale intended URL pointing to settings/login
         $intendedUrl = session()->get('url.intended');
-        if ($intendedUrl && (str_contains($intendedUrl, 'AuthPasswordSetting') || str_contains($intendedUrl, 'auth.settings') || str_contains($intendedUrl, '/login'))) {
+        if ($intendedUrl && (str_contains($intendedUrl, '/auth-settings') || str_contains($intendedUrl, 'auth.settings') || str_contains($intendedUrl, '/login'))) {
             session()->forget('url.intended');
         }
 
-        $homeRoute = config('rbac-suite.routes.dashboard_route', config('rbac-suite.routes.home', 'dashboard'));
-        if (! empty($homeRoute) && Route::has($homeRoute)) {
-            $dashboardUrl = route($homeRoute, [], false);
-            if ($dashboardUrl !== '/' && $dashboardUrl !== '') {
-                return redirect()->intended(route($homeRoute));
-            }
-        }
-
-        if (Route::has('dashboard')) {
-            return redirect()->intended(route('dashboard'));
-        }
-
-        return redirect()->intended('/dashboard');
+        return redirect()->intended(RbacSuite::dashboardUrl());
     }
 
-    private function getAuthSetting(string $authCode): ?AuthSetting
+    protected function getAuthSetting(string $authCode): ?AuthSetting
     {
-        if (array_key_exists($authCode, self::$authSettingsCache)) {
-            return self::$authSettingsCache[$authCode];
-        }
-
-        self::$authSettingsCache[$authCode] = AuthSetting::where('AuthCode', $authCode)
-            ->where('IsActive', 1)
+        // read from the DB every time: a static cache would keep old settings
+        // in long-running workers (Octane, queues) after an admin changes them
+        return AuthSetting::where('auth_code', $authCode)
+            ->where('is_active', 1)
             ->first();
-
-        return self::$authSettingsCache[$authCode];
     }
 
-    private function getAttemptLimit(string $authCode): int
+    protected function getAttemptLimit(string $authCode): int
     {
-        $attemptLimit = (int) optional($this->getAuthSetting($authCode))->OTPAttempt;
+        $attemptLimit = (int) optional($this->getAuthSetting($authCode))->otp_attempt;
 
         return $attemptLimit > 0 ? $attemptLimit : 3;
     }
 
-    private function getResetMinutes(string $authCode): int
+    protected function getResetMinutes(string $authCode): int
     {
-        $minutes = (int) optional($this->getAuthSetting($authCode))->OTPResetTime;
+        $minutes = (int) optional($this->getAuthSetting($authCode))->otp_reset_time;
 
         return $minutes > 0 ? $minutes : 1;
     }
 
-    private function getExpiryMinutes(string $authCode): int
+    protected function getExpiryMinutes(string $authCode): int
     {
-        $minutes = (int) optional($this->getAuthSetting($authCode))->OTPExpiryTime;
+        $minutes = (int) optional($this->getAuthSetting($authCode))->otp_expiry_time;
 
         return $minutes > 0 ? $minutes : 10;
     }
 
-    private function getResetSeconds(string $authCode): int
+    protected function getResetSeconds(string $authCode): int
     {
         return $this->getResetMinutes($authCode) * 60;
     }
 
-    private function getExpirySeconds(string $authCode): int
+    protected function getExpirySeconds(string $authCode): int
     {
         return $this->getExpiryMinutes($authCode) * 60;
     }
 
-    private function getTwoFactorAttemptDecaySeconds(): int
+    protected function getTwoFactorAttemptDecaySeconds(): int
     {
         return $this->getExpirySeconds(AuthSetting::CODE_TWO_FACTOR);
     }
 
-    private function initializeTwoFactorChallenge(): void
+    protected function initializeTwoFactorChallenge(): void
     {
         session([
-            self::TWO_FACTOR_CHALLENGE_SESSION_KEY => [
+            static::TWO_FACTOR_CHALLENGE_SESSION_KEY => [
                 'issued_at' => now()->timestamp,
                 'expires_at' => now()->addSeconds($this->getExpirySeconds(AuthSetting::CODE_TWO_FACTOR))->timestamp,
                 'attempt_count' => 0,
@@ -1877,9 +1840,9 @@ class LoginController extends BaseController
         ]);
     }
 
-    private function isTwoFactorChallengeActive(): bool
+    protected function isTwoFactorChallengeActive(): bool
     {
-        $challenge = session(self::TWO_FACTOR_CHALLENGE_SESSION_KEY);
+        $challenge = session(static::TWO_FACTOR_CHALLENGE_SESSION_KEY);
         if (! is_array($challenge)) {
             return false;
         }
@@ -1892,9 +1855,9 @@ class LoginController extends BaseController
         return now()->timestamp <= (int) $expiresAt;
     }
 
-    private function getTwoFactorChallengeAttempts(): int
+    protected function getTwoFactorChallengeAttempts(): int
     {
-        $challenge = session(self::TWO_FACTOR_CHALLENGE_SESSION_KEY);
+        $challenge = session(static::TWO_FACTOR_CHALLENGE_SESSION_KEY);
         if (! is_array($challenge)) {
             return 0;
         }
@@ -1904,22 +1867,22 @@ class LoginController extends BaseController
         return is_numeric($attempts) ? max(0, (int) $attempts) : 0;
     }
 
-    private function incrementTwoFactorChallengeAttempts(): int
+    protected function incrementTwoFactorChallengeAttempts(): int
     {
-        $challenge = session(self::TWO_FACTOR_CHALLENGE_SESSION_KEY);
+        $challenge = session(static::TWO_FACTOR_CHALLENGE_SESSION_KEY);
         if (! is_array($challenge)) {
             $this->initializeTwoFactorChallenge();
-            $challenge = session(self::TWO_FACTOR_CHALLENGE_SESSION_KEY, []);
+            $challenge = session(static::TWO_FACTOR_CHALLENGE_SESSION_KEY, []);
         }
 
         $currentAttempts = $this->getTwoFactorChallengeAttempts();
         $challenge['attempt_count'] = $currentAttempts + 1;
-        session([self::TWO_FACTOR_CHALLENGE_SESSION_KEY => $challenge]);
+        session([static::TWO_FACTOR_CHALLENGE_SESSION_KEY => $challenge]);
 
         return (int) $challenge['attempt_count'];
     }
 
-    private function handleMacRestrictionFailure(
+    protected function handleMacRestrictionFailure(
         Request $request,
         string $message = 'Login denied. The MAC address does not match an authorized device.'
     ): RedirectResponse|JsonResponse {

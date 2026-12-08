@@ -8,6 +8,8 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Schema;
 use Spatie\Permission\PermissionRegistrar;
+use Parth\LaravelRbacSuite\Facades\RbacSuite;
+use Parth\LaravelRbacSuite\RbacSuiteServiceProvider;
 
 class InstallCommand extends Command
 {
@@ -36,16 +38,97 @@ class InstallCommand extends Command
         $this->info('====================================================');
         $this->newLine();
 
-        // Step 1: publish everything (config, routes, views, assets, controllers, models, migrations, seeders)
+        // Step 1: publish everything (config, routes, views, assets, migrations, seeders)
         $this->line('Publishing all package files [tag: rbac-suite]...');
         $this->call('vendor:publish', [
             '--tag' => 'rbac-suite',
             '--force' => (bool) $this->option('force'),
         ]);
 
-        // Check host application user model and route integration non-destructively
+        // Copy the full controller code into app/Http/Controllers/Rbac, so the project can edit it.
+        // Only the namespace changes; the copied controllers are used instead of the package ones.
+        $this->line('Publishing controllers to app/Http/Controllers/Rbac...');
+        $copied = []; // package class => copied class
+        foreach (File::allFiles(dirname(__DIR__, 2).'/Http/Controllers') as $file) {
+            if ($file->getFilename() === 'BaseController.php') {
+                continue;
+            }
+
+            $target = app_path('Http/Controllers/Rbac/'.$file->getRelativePathname());
+
+            if (File::exists($target) && ! $this->option('force')) {
+                $this->line('  Skipped (already exists): '.$file->getRelativePathname());
+
+                continue;
+            }
+
+            $code = str_replace(
+                'namespace Parth\\LaravelRbacSuite\\Http\\Controllers',
+                'namespace App\\Http\\Controllers\\Rbac',
+                $file->getContents()
+            );
+
+            // Controllers in the top folder used BaseController from their own namespace without importing it
+            if (! str_contains($code, 'use Parth\\LaravelRbacSuite\\Http\\Controllers\\BaseController;')) {
+                $code = preg_replace('/^use /m', "use Parth\\LaravelRbacSuite\\Http\\Controllers\\BaseController;\nuse ", $code, 1);
+            }
+
+            // The copied controllers use the copied models in app/Models
+            $code = str_replace('use Parth\\LaravelRbacSuite\\Models\\', 'use App\\Models\\', $code);
+
+            File::ensureDirectoryExists(dirname($target));
+            File::put($target, $code);
+
+            $class = str_replace(['/', '.php'], ['\\', ''], $file->getRelativePathname());
+            $copied['Parth\\LaravelRbacSuite\\Http\\Controllers\\'.$class] = 'App\\Http\\Controllers\\Rbac\\'.$class;
+        }
+
+        // Copy the full model code into app/Models (like php artisan make:model), so the project can edit it.
+        // Only the namespace changes; the package uses these models instead of its own.
+        $this->line('Publishing models to app/Models...');
+        foreach (File::files(dirname(__DIR__, 2).'/Models') as $file) {
+            $target = app_path('Models/'.$file->getFilename());
+
+            if (File::exists($target) && ! $this->option('force')) {
+                $this->line('  Skipped (already exists): '.$file->getFilename());
+
+                continue;
+            }
+
+            File::ensureDirectoryExists(dirname($target));
+            File::put($target, str_replace(
+                'namespace Parth\\LaravelRbacSuite\\Models;',
+                'namespace App\\Models;',
+                $file->getContents()
+            ));
+
+            $class = $file->getFilenameWithoutExtension();
+            $copied['Parth\\LaravelRbacSuite\\Models\\'.$class] = 'App\\Models\\'.$class;
+        }
+
+        // Point config/rbac-suite.php (controllers + models lists) at the copies made above.
+        // The package only reads that list, so it is always clear which class runs.
+        $configFile = config_path('rbac-suite.php');
+        if ($copied && File::exists($configFile)) {
+            $config = File::get($configFile);
+            foreach ($copied as $packageClass => $appClass) {
+                $config = str_replace("=> {$packageClass}::class", "=> {$appClass}::class", $config);
+            }
+            File::put($configFile, $config);
+            $this->line('  config/rbac-suite.php now points to the copied controllers and models.');
+        }
+
+        // All package routes live in routes/web.php. A fresh Laravel web.php (only the welcome page)
+        // is replaced once; after that it is yours to edit and is never overwritten.
+        foreach (RbacSuiteServiceProvider::pathsToPublish(RbacSuiteServiceProvider::class, 'rbac-suite') as $from => $to) {
+            if (str_ends_with($from, 'routes/web.php') && ! str_contains(File::get($to), 'RootRedirectController')) {
+                File::copy($from, $to);
+                $this->line('  routes/web.php now has all RBAC routes.');
+            }
+        }
+
+        // Check host application user model non-destructively
         $this->checkUserModelIntegration();
-        $this->checkRootRouteIntegration();
 
         // Step 2: create the tables
         $this->newLine();
@@ -80,7 +163,7 @@ class InstallCommand extends Command
         $this->line('Next steps:');
         $this->line('  1. Open the login screen at: /login or root URL /');
         $this->line('  2. Land on your RBAC Dashboard at: /dashboard');
-        $this->line('  3. Access the administrative panel at: /AuthPasswordSetting');
+        $this->line('  3. Access the administrative panel at: /auth-settings');
 
         return Command::SUCCESS;
     }
@@ -90,7 +173,7 @@ class InstallCommand extends Command
      */
     protected function checkUserModelIntegration(): void
     {
-        $userClass = config('rbac-suite.user_model', 'App\\Models\\User');
+        $userClass = RbacSuite::userModel();
 
         if (! class_exists($userClass)) {
             $this->comment("Notice: Configured user model [{$userClass}] not yet loaded or does not exist.");
@@ -118,36 +201,13 @@ class InstallCommand extends Command
     }
 
     /**
-     * Inspect routes/web.php non-destructively without modifying files.
-     */
-    protected function checkRootRouteIntegration(): void
-    {
-        $webRoutesPath = base_path('routes/web.php');
-
-        if (! File::exists($webRoutesPath)) {
-            return;
-        }
-
-        $content = File::get($webRoutesPath);
-
-        // Check if root route '/' is defined in routes/web.php
-        $pattern = '/Route::get\(\s*[\'"]\/[\'"]\s*,/';
-
-        if (preg_match($pattern, $content) && config('rbac-suite.routes.redirect_root', true)) {
-            $this->comment("Info: Host application defines a '/' route in routes/web.php.");
-            $this->comment('  To let the RBAC suite handle root redirection to /dashboard or /login,');
-            $this->comment('  you can adjust routes/web.php or set RBAC_REDIRECT_ROOT=false in .env.');
-        }
-    }
-
-    /**
      * Verify that the Admin user and model_has_roles row exist after seeding.
      */
     protected function verifyAdminRoleAssignment(): void
     {
         $guard = config('rbac-suite.guard', 'web');
         $adminRoleName = config('rbac-suite.roles.admin_name', 'Admin');
-        $userClass = config('rbac-suite.user_model', 'App\\Models\\User');
+        $userClass = RbacSuite::userModel();
 
         if (! class_exists($userClass)) {
             return;

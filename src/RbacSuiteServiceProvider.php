@@ -3,17 +3,18 @@
 namespace Parth\LaravelRbacSuite;
 
 use Illuminate\Support\Facades\Blade;
-use Illuminate\Support\Facades\Route;
 use Illuminate\Support\ServiceProvider;
 use Parth\LaravelRbacSuite\Console\Commands\InstallCommand;
 use Parth\LaravelRbacSuite\Models\Permission;
 use Parth\LaravelRbacSuite\Models\Role;
 use Parth\LaravelRbacSuite\Support\RbacControllerResolver;
 use Parth\LaravelRbacSuite\Support\RbacModelResolver;
-use Parth\LaravelRbacSuite\Support\RbacViewResolver;
 use Spatie\Permission\Middleware\PermissionMiddleware;
 use Spatie\Permission\Middleware\RoleMiddleware;
 use Spatie\Permission\Middleware\RoleOrPermissionMiddleware;
+use Spatie\Permission\Models\Permission as SpatiePermission;
+use Spatie\Permission\Models\Role as SpatieRole;
+use Spatie\Permission\PermissionRegistrar;
 
 class RbacSuiteServiceProvider extends ServiceProvider
 {
@@ -44,10 +45,6 @@ class RbacSuiteServiceProvider extends ServiceProvider
 
         $this->registerControllerBindings();
         $this->registerModelBindings();
-
-        $this->app->booting(function () {
-            $this->registerRoutes();
-        });
     }
 
     /**
@@ -60,6 +57,7 @@ class RbacSuiteServiceProvider extends ServiceProvider
         $this->registerMiddleware();
         $this->registerCommands();
         $this->registerBladeDirectives();
+        $this->syncSpatieModels();
     }
 
     /**
@@ -85,15 +83,22 @@ class RbacSuiteServiceProvider extends ServiceProvider
             }
         }
 
-        // Keep Spatie Permission model configurations synchronized
-        $activeRoleModel = RbacModelResolver::resolve('role');
-        if ($activeRoleModel !== Role::class && ! config()->has('permission.models.role')) {
-            config(['permission.models.role' => $activeRoleModel]);
+    }
+
+    /**
+     * Let Spatie use the active Role/Permission models (app/Models copies after rbac:install),
+     * unless the project already chose its own in config/permission.php.
+     */
+    protected function syncSpatieModels(): void
+    {
+        $registrar = $this->app->make(PermissionRegistrar::class);
+
+        if (in_array(config('permission.models.role'), [null, SpatieRole::class, Role::class], true)) {
+            $registrar->setRoleClass(RbacModelResolver::resolve('role'));
         }
 
-        $activePermissionModel = RbacModelResolver::resolve('permission');
-        if ($activePermissionModel !== Permission::class && ! config()->has('permission.models.permission')) {
-            config(['permission.models.permission' => $activePermissionModel]);
+        if (in_array(config('permission.models.permission'), [null, SpatiePermission::class, Permission::class], true)) {
+            $registrar->setPermissionClass(RbacModelResolver::resolve('permission'));
         }
     }
 
@@ -136,11 +141,9 @@ class RbacSuiteServiceProvider extends ServiceProvider
         $this->publishes([
             __DIR__.'/../config/rbac-suite.php' => config_path('rbac-suite.php'),
             __DIR__.'/../config/auth-pipeline.php' => config_path('auth-pipeline.php'),
-            __DIR__.'/../routes/rbac.php' => base_path('routes/rbac.php'),
+            __DIR__.'/../routes/web.php' => base_path('routes/web.php'),
             __DIR__.'/../resources/views' => resource_path('views'),
             __DIR__.'/../resources/assets' => public_path('vendor/rbac-suite'),
-            __DIR__.'/../stubs/controllers' => app_path('Http/Controllers/Rbac'),
-            __DIR__.'/../stubs/models' => app_path('Models/Rbac'),
             __DIR__.'/../database/migrations' => database_path('migrations'),
             __DIR__.'/../stubs/seeders' => database_path('seeders'),
         ], 'rbac-suite');
@@ -162,13 +165,6 @@ class RbacSuiteServiceProvider extends ServiceProvider
             }
         });
 
-        // Synchronize layout configuration with safe fallback
-        $resolvedLayout = RbacViewResolver::resolveLayout();
-        $configuredLayout = config('rbac-suite.layout');
-        if (empty($configuredLayout) || ! $this->app['view']->exists($configuredLayout)) {
-            config(['rbac-suite.layout' => $resolvedLayout]);
-        }
-
         // Automatically load package migrations if running in console, enabled,
         // and migrations have not already been published to database/migrations
         if ($this->app->runningInConsole() && config('rbac-suite.load_migrations', true)) {
@@ -177,58 +173,6 @@ class RbacSuiteServiceProvider extends ServiceProvider
                 $this->loadMigrationsFrom(__DIR__.'/../database/migrations');
             }
         }
-    }
-
-    /**
-     * Register package routes.
-     *
-     * Custom route priority:
-     * 1. Explicit file configured in config('rbac-suite.routes.file')
-     * 2. Published dedicated route file at routes/rbac.php
-     * 3. Package default routes/rbac.php
-     * 4. Package fallback routes/web.php
-     */
-    protected function registerRoutes(): void
-    {
-        if (! config('rbac-suite.routes.enabled', true)) {
-            return;
-        }
-
-        $configuredFile = config('rbac-suite.routes.file');
-        $publishedFile = base_path('routes/rbac.php');
-        $packageFile = __DIR__.'/../routes/rbac.php';
-
-        if (! empty($configuredFile) && file_exists($configuredFile)) {
-            $routesFile = $configuredFile;
-        } elseif (file_exists($publishedFile)) {
-            $routesFile = $publishedFile;
-        } elseif (file_exists($packageFile)) {
-            $routesFile = $packageFile;
-        } else {
-            $routesFile = __DIR__.'/../routes/web.php';
-        }
-
-        if (! file_exists($routesFile)) {
-            return;
-        }
-
-        Route::group($this->routeConfiguration(), function () use ($routesFile) {
-            $this->loadRoutesFrom($routesFile);
-        });
-    }
-
-    /**
-     * Get the route group configuration array.
-     *
-     * @return array<string, mixed>
-     */
-    protected function routeConfiguration(): array
-    {
-        return [
-            'prefix' => config('rbac-suite.routes.prefix', ''),
-            'middleware' => config('rbac-suite.routes.middleware', ['web']),
-            'as' => config('rbac-suite.routes.name_prefix', ''),
-        ];
     }
 
     /**

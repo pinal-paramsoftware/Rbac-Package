@@ -5,6 +5,7 @@ namespace Parth\LaravelRbacSuite\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Parth\LaravelRbacSuite\Facades\RbacSuite;
 
 class UserDevice extends Model
 {
@@ -27,6 +28,6 @@ class UserDevice extends Model
      */
     public function user(): BelongsTo
     {
-        return $this->belongsTo(config('rbac-suite.user_model', 'App\\Models\\User'), 'user_id');
+        return $this->belongsTo(RbacSuite::userModel(), 'user_id');
     }
 }

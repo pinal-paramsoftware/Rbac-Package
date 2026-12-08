@@ -1,4 +1,4 @@
-@extends(\Parth\LaravelRbacSuite\RbacSuite::getLayout())
+@extends(rbac_view_name('layouts.master'))
 @section('content')
     @push('styles')
         <style>
@@ -1595,9 +1595,9 @@
                 }
 
                 const payload = [{
-                    AuthSettingId: authSettingId ? parseInt(authSettingId) : null,
-                    AuthCode: authCode,
-                    IsEnabled: isChecked
+                    id: authSettingId ? parseInt(authSettingId) : null,
+                    auth_code: authCode,
+                    is_enabled: isChecked
                 }];
 
                 $.ajax({
@@ -1710,8 +1710,8 @@
                     type: 'POST',
                     contentType: 'application/json',
                     data: JSON.stringify({
-                        AuthSettingId: parseInt(authSettingId),
-                        IsEnabled: isEnabled,
+                        id: parseInt(authSettingId),
+                        is_enabled: isEnabled,
                         Otpattempt: attempts,
                         OtpexpiryTime: expiry,
                         google2fa_enabled: google2faEnabled
@@ -2330,34 +2330,34 @@
                 e.preventDefault();
 
                 let rules = [{
-                        RuleId: $('#minLength').data('ruleid') || 0,
-                        RuleCode: 'MIN_LENGTH',
-                        IsEnabled: $('#minLength').is(':checked'),
-                        RuleValue: 8
+                        id: $('#minLength').data('ruleid') || 0,
+                        rule_code: 'MIN_LENGTH',
+                        is_enabled: $('#minLength').is(':checked'),
+                        rule_value: 8
                     },
                     {
-                        RuleId: $('#uppercase').data('ruleid') || 0,
-                        RuleCode: 'UPPERCASE',
-                        IsEnabled: $('#uppercase').is(':checked'),
-                        RuleValue: 1
+                        id: $('#uppercase').data('ruleid') || 0,
+                        rule_code: 'UPPERCASE',
+                        is_enabled: $('#uppercase').is(':checked'),
+                        rule_value: 1
                     },
                     {
-                        RuleId: $('#lowercase').data('ruleid') || 0,
-                        RuleCode: 'LOWERCASE',
-                        IsEnabled: $('#lowercase').is(':checked'),
-                        RuleValue: 1
+                        id: $('#lowercase').data('ruleid') || 0,
+                        rule_code: 'LOWERCASE',
+                        is_enabled: $('#lowercase').is(':checked'),
+                        rule_value: 1
                     },
                     {
-                        RuleId: $('#number').data('ruleid') || 0,
-                        RuleCode: 'NUMBER',
-                        IsEnabled: $('#number').is(':checked'),
-                        RuleValue: 1
+                        id: $('#number').data('ruleid') || 0,
+                        rule_code: 'NUMBER',
+                        is_enabled: $('#number').is(':checked'),
+                        rule_value: 1
                     },
                     {
-                        RuleId: $('#specialChar').data('ruleid') || 0,
-                        RuleCode: 'SPECIAL_CHAR',
-                        IsEnabled: $('#specialChar').is(':checked'),
-                        RuleValue: 1
+                        id: $('#specialChar').data('ruleid') || 0,
+                        rule_code: 'SPECIAL_CHAR',
+                        is_enabled: $('#specialChar').is(':checked'),
+                        rule_value: 1
                     }
                 ];
 
@@ -2825,7 +2825,7 @@
                     if (list && list.length > 0) {
                         list.forEach(r => {
                             let checkbox = null;
-                            let code = r.ruleCode || r.RuleCode;
+                            let code = r.ruleCode || r.rule_code;
 
                             switch (code) {
                                 case 'MIN_LENGTH':
@@ -2846,8 +2846,8 @@
                             }
 
                             if (checkbox) {
-                                let isChecked = r.isEnabled !== undefined ? r.isEnabled : r.IsEnabled;
-                                let ruleId = r.ruleId !== undefined ? r.ruleId : r.RuleId;
+                                let isChecked = r.isEnabled !== undefined ? r.isEnabled : r.is_enabled;
+                                let ruleId = r.ruleId !== undefined ? r.ruleId : r.id;
                                 checkbox.prop('checked', !!isChecked);
                                 checkbox.attr('data-ruleid', ruleId);
                                 checkbox.data('ruleid', ruleId);

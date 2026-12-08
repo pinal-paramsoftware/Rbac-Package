@@ -6,8 +6,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Reset Password</title>
 
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.5.2/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+    <link href="{{ rbac_asset('css/bootstrap.css') }}" rel="stylesheet">
+    <link href="{{ rbac_asset('css/icons.css') }}" rel="stylesheet">
 
     <style>
         body {
@@ -108,7 +108,7 @@
             <input type="hidden" name="token" value="{{ $token }}">
 
             <!-- EMAIL -->
-            <div class="form-group position-relative">
+            <div class="mb-3 position-relative">
                 <i class="fa fa-envelope input-icon"></i>
                 <input type="email"
                     name="email"
@@ -126,7 +126,7 @@
             </div>
 
             <!-- NEW PASSWORD -->
-            <div class="form-group position-relative">
+            <div class="mb-3 position-relative">
                 <i class="fa fa-lock input-icon"></i>
                 <input type="password"
                     name="password"
@@ -146,7 +146,7 @@
             </div>
 
             <!-- CONFIRM PASSWORD -->
-            <div class="form-group position-relative">
+            <div class="mb-3 position-relative">
                 <i class="fa fa-lock input-icon"></i>
                 <input type="password"
                     name="password_confirmation"
@@ -171,7 +171,7 @@
             <!-- FOOTER LINK -->
             <div class="text-center mt-3 pt-2 border-top">
                 <span style="font-size: 14px; color: #6c757d;">Remember your password?</span>
-                <a href="{{ route('login') }}" class="forgot-link ml-1 font-weight-bold">
+                <a href="{{ route('login') }}" class="forgot-link ms-1 fw-bold">
                     Login
                 </a>
             </div>

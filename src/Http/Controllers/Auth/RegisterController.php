@@ -13,7 +13,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -21,6 +20,7 @@ use Parth\LaravelRbacSuite\Http\Controllers\BaseController;
 use Parth\LaravelRbacSuite\Models\AuthSetting;
 use Parth\LaravelRbacSuite\Models\PasswordRule;
 use Parth\LaravelRbacSuite\Models\Role;
+use Parth\LaravelRbacSuite\Facades\RbacSuite;
 
 class RegisterController extends BaseController
 {
@@ -31,17 +31,7 @@ class RegisterController extends BaseController
      */
     public function redirectTo(): string
     {
-        $homeRoute = config('rbac-suite.routes.home', 'home');
-        if (Route::has($homeRoute)) {
-            return route($homeRoute);
-        }
-
-        return '/';
-    }
-
-    protected function getUserModelClass(): string
-    {
-        return config('rbac-suite.user_model', 'App\\Models\\User');
+        return RbacSuite::dashboardUrl();
     }
 
     /**
@@ -181,7 +171,7 @@ class RegisterController extends BaseController
             $data['name'] = trim($data['name']);
         }
 
-        $userModel = $this->getUserModelClass();
+        $userModel = RbacSuite::userModel();
 
         return Validator::make($data, [
             'name' => ['required', 'string', 'max:255'],
@@ -203,16 +193,16 @@ class RegisterController extends BaseController
             'mobile_number' => [
                 'required',
                 'string',
-                'regex:/^(?:\+91)?[6-9]\d{9}$/',
+                'regex:'.config('rbac-suite.mobile_number_regex'),
                 function ($attribute, $value, $fail) use ($userModel) {
                     if (! is_string($value) || trim($value) === '') {
                         return;
                     }
                     $trimmed = trim($value);
-                    $digits = preg_replace('/^\+91/', '', $trimmed);
-                    $withPrefix = '+91'.$digits;
+                    // the same number with or without the leading +
+                    $digits = ltrim($trimmed, '+');
 
-                    if ($userModel::whereIn('mobile_number', [$trimmed, $digits, $withPrefix])->exists()) {
+                    if ($userModel::whereIn('mobile_number', [$digits, '+'.$digits])->exists()) {
                         $fail('This mobile number is already registered.');
                     }
                 },
@@ -223,7 +213,7 @@ class RegisterController extends BaseController
             'email.email' => 'The email must be a valid email address.',
             'email.unique' => 'This email address is already registered.',
             'mobile_number.required' => 'The mobile number field is required.',
-            'mobile_number.regex' => 'Please enter a valid 10-digit mobile number.',
+            'mobile_number.regex' => 'Please enter a valid mobile number: 8 to 15 digits, with the country code (for example +14155552671).',
             'mobile_number.unique' => 'This mobile number is already registered.',
         ]);
     }
@@ -245,13 +235,13 @@ class RegisterController extends BaseController
                 throw new \RuntimeException('Default user role is not configured.');
             }
 
-            $userModel = $this->getUserModelClass();
+            $userModel = RbacSuite::userModel();
             $user = $userModel::create([
                 'name' => trim((string) $data['name']),
                 'email' => strtolower(trim((string) $data['email'])),
                 'mobile_number' => trim((string) $data['mobile_number']),
                 'password' => Hash::make($data['password']),
-                'is_active' => '1',
+                'is_active' => true,
             ]);
 
             if (method_exists($user, 'assignRole')) {

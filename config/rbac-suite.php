@@ -43,19 +43,14 @@ return [
     | Routing Configuration
     |--------------------------------------------------------------------------
     |
-    | Controls whether package routes are registered, their URL prefix,
-    | route name prefix, middleware stack, and custom route file.
-    | If routes/rbac.php is published, it takes precedence automatically.
+    | All RBAC routes are in your routes/web.php (put there by rbac:install).
+    | Edit that file to change them.
+    |
+    | dashboard_route: name of the route users land on after login, register,
+    | password reset, password confirm and email verify, and when they open '/'.
     |
     */
     'routes' => [
-        'enabled' => env('RBAC_ROUTES_ENABLED', true),
-        'file' => env('RBAC_ROUTES_FILE', null),
-        'prefix' => env('RBAC_ROUTE_PREFIX', ''),
-        'name_prefix' => env('RBAC_ROUTE_NAME_PREFIX', ''),
-        'middleware' => ['web'],
-        'auth_middleware' => ['web', 'auth'],
-        'redirect_root' => env('RBAC_REDIRECT_ROOT', true),
         'dashboard_route' => env('RBAC_DASHBOARD_ROUTE', 'dashboard'),
     ],
 
@@ -64,15 +59,25 @@ return [
     | Customizable Application Controllers
     |--------------------------------------------------------------------------
     |
-    | Map package controllers to custom application-owned controllers.
-    | When published via `php artisan rbac:install`, classes
-    | in App\Http\Controllers\Rbac will automatically be detected and executed.
-    | You can also define explicit class overrides here.
+    | The class that runs for each controller. This list is the ONLY place the
+    | package looks: nothing is guessed. `php artisan rbac:install` copies the
+    | full controller code into App\Http\Controllers\Rbac and points these
+    | entries at the copies. Point any entry at another class to use your own.
     |
     */
     'controllers' => [
-        // 'DashboardController' => App\Http\Controllers\Rbac\DashboardController::class,
-        // 'LoginController' => App\Http\Controllers\Rbac\Auth\LoginController::class,
+        'AuthSettingController' => Parth\LaravelRbacSuite\Http\Controllers\AuthSettingController::class,
+        'DashboardController' => Parth\LaravelRbacSuite\Http\Controllers\DashboardController::class,
+        'PermissionController' => Parth\LaravelRbacSuite\Http\Controllers\PermissionController::class,
+        'RoleController' => Parth\LaravelRbacSuite\Http\Controllers\RoleController::class,
+        'RootRedirectController' => Parth\LaravelRbacSuite\Http\Controllers\RootRedirectController::class,
+        'UserController' => Parth\LaravelRbacSuite\Http\Controllers\UserController::class,
+        'ConfirmPasswordController' => Parth\LaravelRbacSuite\Http\Controllers\Auth\ConfirmPasswordController::class,
+        'ForgotPasswordController' => Parth\LaravelRbacSuite\Http\Controllers\Auth\ForgotPasswordController::class,
+        'LoginController' => Parth\LaravelRbacSuite\Http\Controllers\Auth\LoginController::class,
+        'RegisterController' => Parth\LaravelRbacSuite\Http\Controllers\Auth\RegisterController::class,
+        'ResetPasswordController' => Parth\LaravelRbacSuite\Http\Controllers\Auth\ResetPasswordController::class,
+        'VerificationController' => Parth\LaravelRbacSuite\Http\Controllers\Auth\VerificationController::class,
     ],
 
     /*
@@ -80,28 +85,38 @@ return [
     | Customizable Application Models
     |--------------------------------------------------------------------------
     |
-    | Map package models to custom application-owned models.
-    | When published via `php artisan rbac:install`, classes
-    | in App\Models\Rbac will automatically be detected and utilized.
+    | The class used for each model. This list is the ONLY place the package
+    | looks: nothing is guessed. `php artisan rbac:install` copies the full
+    | model code into App\Models and points these entries at the copies.
+    | Point any entry at another class to use your own.
     |
     */
     'models' => [
-        // 'role' => App\Models\Rbac\Role::class,
-        // 'permission' => App\Models\Rbac\Permission::class,
-        // 'auth_setting' => App\Models\Rbac\AuthSetting::class,
+        'role' => Parth\LaravelRbacSuite\Models\Role::class,
+        'permission' => Parth\LaravelRbacSuite\Models\Permission::class,
+        'auth_setting' => Parth\LaravelRbacSuite\Models\AuthSetting::class,
+        'auth_provider_setting' => Parth\LaravelRbacSuite\Models\AuthProviderSetting::class,
+        'password_rule' => Parth\LaravelRbacSuite\Models\PasswordRule::class,
+        'email_login_otp' => Parth\LaravelRbacSuite\Models\EmailLoginOtp::class,
+        'user_two_factor' => Parth\LaravelRbacSuite\Models\UserTwoFactor::class,
+        'user_device' => Parth\LaravelRbacSuite\Models\UserDevice::class,
     ],
 
     /*
     |--------------------------------------------------------------------------
-    | Master Layout Inheritance
+    | SMS and WhatsApp OTP Gateways
     |--------------------------------------------------------------------------
     |
-    | Package views will extend this master layout. By default, it uses the
-    | package's included Minia/Bootstrap 5 admin shell. You can point this
-    | to your host application's layout (e.g. 'layouts.app' or 'layouts.master').
+    | The class that sends the login OTP for each channel. The default classes
+    | post to the gateway URL saved on the settings page. To use another
+    | provider (Twilio, Vonage, ...), write a class that implements
+    | Parth\LaravelRbacSuite\Contracts\OtpGateway and set it here.
     |
     */
-    'layout' => env('RBAC_LAYOUT', 'rbac-suite::layouts.master'),
+    'gateways' => [
+        'sms' => Parth\LaravelRbacSuite\Services\MobileOtpSmsGatewayService::class,
+        'whatsapp' => Parth\LaravelRbacSuite\Services\WhatsAppOtpGatewayService::class,
+    ],
 
     /*
     |--------------------------------------------------------------------------
@@ -127,6 +142,19 @@ return [
     |
     */
     'assets_prefix' => env('RBAC_ASSETS_PREFIX', 'vendor/rbac-suite'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Mobile Number Format
+    |--------------------------------------------------------------------------
+    |
+    | Used by registration, the admin user form and Mobile/WhatsApp OTP.
+    | Default: international (E.164) numbers, 8 to 15 digits with an optional
+    | leading +, e.g. +14155552671, +447911123456, +919876543210.
+    | Change it to limit numbers to one country, e.g. India: '/^(?:\+91)?[6-9]\d{9}$/'.
+    |
+    */
+    'mobile_number_regex' => '/^\+?[1-9]\d{7,14}$/',
 
     /*
     |--------------------------------------------------------------------------

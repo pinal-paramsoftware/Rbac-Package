@@ -11,7 +11,7 @@ class EmailLoginOtp extends Model
 
     protected $fillable = [
         'challenge_key',
-        'emp_id',
+        'user_id',
         'email',
         'otp_type',
         'otp_hash',

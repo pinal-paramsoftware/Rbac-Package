@@ -123,14 +123,14 @@ class MigrationsAndSeedersTest extends TestCase
 
         // 2. Authentication Settings verification
         $this->assertEquals(7, AuthSetting::count());
-        $this->assertTrue(AuthSetting::where('AuthCode', AuthSetting::CODE_EMAIL_OTP)->exists());
-        $this->assertTrue(AuthSetting::where('AuthCode', AuthSetting::CODE_SIGNUP_REGISTRATION)->exists());
+        $this->assertTrue(AuthSetting::where('auth_code', AuthSetting::CODE_EMAIL_OTP)->exists());
+        $this->assertTrue(AuthSetting::where('auth_code', AuthSetting::CODE_SIGNUP_REGISTRATION)->exists());
 
         // 3. Password Rules verification
         $this->assertEquals(5, PasswordRule::count());
-        $minLengthRule = PasswordRule::where('RuleCode', PasswordRule::RULE_MIN_LENGTH)->first();
+        $minLengthRule = PasswordRule::where('rule_code', PasswordRule::RULE_MIN_LENGTH)->first();
         $this->assertNotNull($minLengthRule);
-        $this->assertEquals(8, $minLengthRule->RuleValue);
+        $this->assertEquals(8, $minLengthRule->rule_value);
 
         // 4. Auth Provider Settings verification
         $this->assertEquals(3, AuthProviderSetting::count());
@@ -152,16 +152,16 @@ class MigrationsAndSeedersTest extends TestCase
         $this->seed(RbacSuiteDatabaseSeeder::class);
 
         // Customize some values
-        $emailSetting = AuthSetting::where('AuthCode', AuthSetting::CODE_EMAIL_OTP)->first();
+        $emailSetting = AuthSetting::where('auth_code', AuthSetting::CODE_EMAIL_OTP)->first();
         $emailSetting->update([
-            'IsEnabled' => 0,
-            'OTPExpiryTime' => 25,
+            'is_enabled' => 0,
+            'otp_expiry_time' => 25,
         ]);
 
-        $minLengthRule = PasswordRule::where('RuleCode', PasswordRule::RULE_MIN_LENGTH)->first();
+        $minLengthRule = PasswordRule::where('rule_code', PasswordRule::RULE_MIN_LENGTH)->first();
         $minLengthRule->update([
-            'RuleValue' => 14,
-            'IsEnabled' => 1,
+            'rule_value' => 14,
+            'is_enabled' => 1,
         ]);
 
         $smsProvider = AuthProviderSetting::where('provider_code', AuthProviderSetting::PROVIDER_SMS)->first();
@@ -180,12 +180,12 @@ class MigrationsAndSeedersTest extends TestCase
 
         // Verify customized values were preserved and NOT overwritten
         $emailSetting->refresh();
-        $this->assertEquals(0, $emailSetting->IsEnabled, 'Customized IsEnabled should be preserved');
-        $this->assertEquals(25, $emailSetting->OTPExpiryTime, 'Customized OTPExpiryTime should be preserved');
+        $this->assertEquals(0, $emailSetting->is_enabled, 'Customized is_enabled should be preserved');
+        $this->assertEquals(25, $emailSetting->otp_expiry_time, 'Customized otp_expiry_time should be preserved');
 
         $minLengthRule->refresh();
-        $this->assertEquals(14, $minLengthRule->RuleValue, 'Customized RuleValue should be preserved');
-        $this->assertEquals(1, $minLengthRule->IsEnabled, 'Customized IsEnabled should be preserved');
+        $this->assertEquals(14, $minLengthRule->rule_value, 'Customized rule_value should be preserved');
+        $this->assertEquals(1, $minLengthRule->is_enabled, 'Customized is_enabled should be preserved');
 
         $smsProvider->refresh();
         $this->assertEquals('custom-production-token', $smsProvider->token, 'Customized provider token should be preserved');

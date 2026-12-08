@@ -5,8 +5,8 @@
     <meta charset="UTF-8">
     <title>Login</title>
 
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@4.5.2/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css" rel="stylesheet">
+    <link href="{{ rbac_asset('css/bootstrap.css') }}" rel="stylesheet">
+    <link href="{{ rbac_asset('css/icons.css') }}" rel="stylesheet">
 
     <style>
         body {
@@ -91,7 +91,7 @@
         @csrf
 
         <!-- EMAIL -->
-        <div class="form-group position-relative">
+        <div class="mb-3 position-relative">
             <i class="fa fa-envelope input-icon"></i>
             <input type="email"
                 name="email"
@@ -105,7 +105,7 @@
         </div>
 
         <!-- PASSWORD -->
-        <div class="form-group position-relative">
+        <div class="mb-3 position-relative">
             <i class="fa fa-lock input-icon"></i>
             <input type="password"
                 name="password"
@@ -123,9 +123,9 @@
         <!-- CAPTCHA (Conditional) -->
         @php
             use Parth\LaravelRbacSuite\Models\AuthSetting;
-            $captchaEnabled = AuthSetting::where('AuthCode', 'CAPTCHA')
-                ->where('IsEnabled', 1)
-                ->where('IsActive', 1)
+            $captchaEnabled = AuthSetting::where('auth_code', 'CAPTCHA')
+                ->where('is_enabled', 1)
+                ->where('is_active', 1)
                 ->exists();
             $registrationEnabled = $registrationEnabled ?? AuthSetting::isRegistrationEnabled();
         @endphp
@@ -135,7 +135,7 @@
             <strong>Captcha Verification</strong>
         </div>
 
-        <div class="form-group row align-items-center">
+        <div class="mb-3 row align-items-center">
             <div class="col-6">
                 <img src="{{ route('captcha') }}"
                     id="captchaImg"
@@ -170,7 +170,7 @@
                 Register / Sign Up
             </a>
             @endif
-            <a href="{{ route('password.request') }}" class="forgot-link ml-auto">
+            <a href="{{ route('password.request') }}" class="forgot-link ms-auto">
                 Forgot password?
             </a>
         </div>

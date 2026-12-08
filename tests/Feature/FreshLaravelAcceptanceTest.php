@@ -112,8 +112,7 @@ class FreshLaravelAcceptanceTest extends TestCase
         // =========================================================================
         // Step 5: Verify Registration Flow
         // =========================================================================
-        AuthSetting::where('AuthCode', AuthSetting::CODE_REGISTRATION)->update(['IsEnabled' => 1]);
-        AuthSetting::clearCache();
+        AuthSetting::where('auth_code', AuthSetting::CODE_REGISTRATION)->update(['is_enabled' => 1]);
 
         $registerResponse = $this->get('/register');
         $registerResponse->assertStatus(200);
@@ -126,8 +125,7 @@ class FreshLaravelAcceptanceTest extends TestCase
         $admin = $userClass::where('email', 'admin@gmail.com')->first();
 
         // Disable captcha for direct credential verification
-        AuthSetting::where('AuthCode', AuthSetting::CODE_CAPTCHA)->update(['IsEnabled' => 0]);
-        AuthSetting::clearCache();
+        AuthSetting::where('auth_code', AuthSetting::CODE_CAPTCHA)->update(['is_enabled' => 0]);
 
         // Submit login request with default credentials
         $loginAttempt = $this->post(route('login'), [
@@ -164,7 +162,7 @@ class FreshLaravelAcceptanceTest extends TestCase
         $userResponse->assertStatus(200);
 
         // Auth Password Settings module
-        $authSettingsResponse = $this->get('/AuthPasswordSetting');
+        $authSettingsResponse = $this->get('/auth-settings');
         $authSettingsResponse->assertStatus(200);
 
         // =========================================================================

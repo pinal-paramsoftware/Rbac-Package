@@ -8,10 +8,8 @@ use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
-use Illuminate\Support\Facades\View;
 use Parth\LaravelRbacSuite\Database\Seeders\RbacSuiteDatabaseSeeder;
 use Parth\LaravelRbacSuite\Models\Role;
-use Parth\LaravelRbacSuite\RbacSuite;
 use Parth\LaravelRbacSuite\RbacSuiteServiceProvider;
 use Parth\LaravelRbacSuite\Support\RbacAsset;
 use Parth\LaravelRbacSuite\Support\SchemaTracker;
@@ -40,29 +38,29 @@ class AdminPanelUiTest extends TestCase
         $response->assertSee('Roles List');
     }
 
-    public function test_custom_layout_configuration_is_respected(): void
+    public function test_published_host_layout_replaces_bundled_layout(): void
     {
-        View::addLocation(dirname(__DIR__).'/fixtures');
+        // Views extend rbac_view_name('layouts.master'): a layout in the host's
+        // resources/views (where rbac:install publishes it) is used first.
+        $hostLayout = resource_path('views/layouts/master.blade.php');
+        @mkdir(dirname($hostLayout), 0755, true);
+        copy(dirname(__DIR__).'/fixtures/custom-layout.blade.php', $hostLayout);
 
-        config(['rbac-suite.layout' => 'custom-layout']);
-
-        $this->assertEquals('custom-layout', RbacSuite::getLayout());
+        $this->assertEquals('layouts.master', rbac_view_name('layouts.master'));
 
         $adminUser = $this->createAdminUser();
         $response = $this->actingAs($adminUser)->get(route('roles.index'));
 
         $response->assertStatus(200);
         $response->assertSee('id="custom-host-layout-shell"', false);
+        $response->assertDontSee('layout-wrapper', false);
         $response->assertSee('Roles List');
     }
 
-    public function test_missing_or_invalid_layout_falls_back_safely_to_bundled_layout(): void
+    public function test_bundled_layout_is_used_when_host_has_no_layout(): void
     {
-        config(['rbac-suite.layout' => 'nonexistent.invalid.layout.path']);
-
-        // getLayout() should detect that view does not exist and return safe bundled layout
-        $layout = RbacSuite::getLayout();
-        $this->assertEquals('rbac-suite::layouts.master', $layout);
+        $this->assertFileDoesNotExist(resource_path('views/layouts/master.blade.php'));
+        $this->assertEquals('rbac-suite::layouts.master', rbac_view_name('layouts.master'));
 
         $adminUser = $this->createAdminUser();
         $response = $this->actingAs($adminUser)->get(route('roles.index'));
@@ -130,12 +128,10 @@ class AdminPanelUiTest extends TestCase
         $pathsToPublish = RbacSuiteServiceProvider::pathsToPublish();
 
         $this->assertNotEmpty($pathsToPublish);
-        $this->assertArrayHasKey('rbac-suite-assets', RbacSuiteServiceProvider::$publishGroups);
-        $this->assertArrayHasKey('rbac-suite-config', RbacSuiteServiceProvider::$publishGroups);
-        $this->assertArrayHasKey('rbac-suite-views', RbacSuiteServiceProvider::$publishGroups);
-        $this->assertArrayHasKey('rbac-suite-migrations', RbacSuiteServiceProvider::$publishGroups);
-        $this->assertArrayHasKey('rbac-suite-seeders', RbacSuiteServiceProvider::$publishGroups);
         $this->assertArrayHasKey('rbac-suite', RbacSuiteServiceProvider::$publishGroups);
+
+        // assets are published with everything else to public/vendor/rbac-suite
+        $this->assertContains(public_path('vendor/rbac-suite'), RbacSuiteServiceProvider::$publishGroups['rbac-suite']);
     }
 
     public function test_critical_migration_rollback_audit_preserves_preexisting_host_tables_and_columns(): void

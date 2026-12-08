@@ -28,7 +28,7 @@ class DeviceAuthorizationTest extends TestCase
 
     public function test_authorized_device_verification_passes(): void
     {
-        AuthSetting::where('AuthCode', AuthSetting::CODE_MAC_FUNCTIONALITY)->update(['IsEnabled' => 1]);
+        AuthSetting::where('auth_code', AuthSetting::CODE_MAC_FUNCTIONALITY)->update(['is_enabled' => 1]);
 
         $userModel = config('rbac-suite.user_model', 'App\\Models\\User');
         $user = $userModel::create([
@@ -62,7 +62,7 @@ class DeviceAuthorizationTest extends TestCase
 
     public function test_unregistered_or_invalid_device_rejected(): void
     {
-        AuthSetting::where('AuthCode', AuthSetting::CODE_MAC_FUNCTIONALITY)->update(['IsEnabled' => 1]);
+        AuthSetting::where('auth_code', AuthSetting::CODE_MAC_FUNCTIONALITY)->update(['is_enabled' => 1]);
 
         $userModel = config('rbac-suite.user_model', 'App\\Models\\User');
         $user = $userModel::create([

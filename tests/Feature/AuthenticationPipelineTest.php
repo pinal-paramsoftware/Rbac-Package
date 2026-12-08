@@ -29,14 +29,14 @@ class AuthenticationPipelineTest extends TestCase
     public function test_successful_login_with_valid_credentials(): void
     {
         // Disable secondary OTPs for direct login test
-        AuthSetting::whereIn('AuthCode', [
+        AuthSetting::whereIn('auth_code', [
             AuthSetting::CODE_EMAIL_OTP,
             AuthSetting::CODE_MOBILE_OTP,
             AuthSetting::CODE_WHATSAPP_OTP,
             AuthSetting::CODE_TWO_FACTOR,
             AuthSetting::CODE_CAPTCHA,
             AuthSetting::CODE_MAC_FUNCTIONALITY,
-        ])->update(['IsEnabled' => 0]);
+        ])->update(['is_enabled' => 0]);
 
         $userModel = config('rbac-suite.user_model', 'App\\Models\\User');
         $user = $userModel::create([
@@ -57,7 +57,7 @@ class AuthenticationPipelineTest extends TestCase
 
     public function test_invalid_login_credentials_rejected(): void
     {
-        AuthSetting::where('AuthCode', AuthSetting::CODE_CAPTCHA)->update(['IsEnabled' => 0]);
+        AuthSetting::where('auth_code', AuthSetting::CODE_CAPTCHA)->update(['is_enabled' => 0]);
 
         $userModel = config('rbac-suite.user_model', 'App\\Models\\User');
         $userModel::create([
@@ -79,7 +79,7 @@ class AuthenticationPipelineTest extends TestCase
 
     public function test_inactive_account_rejected(): void
     {
-        AuthSetting::where('AuthCode', AuthSetting::CODE_CAPTCHA)->update(['IsEnabled' => 0]);
+        AuthSetting::where('auth_code', AuthSetting::CODE_CAPTCHA)->update(['is_enabled' => 0]);
 
         $userModel = config('rbac-suite.user_model', 'App\\Models\\User');
         $userModel::create([

@@ -9,21 +9,20 @@ class EmailOtpMailConfiguration
      */
     public static function validate(): array
     {
-        EmailOtpSmtpSettings::apply();
-
-        $defaultMailer = (string) config('mail.default');
-        if ($defaultMailer === '') {
+        // the saved SMTP settings, or the app's own mailer when none are saved
+        $mailer = EmailOtpSmtpSettings::mailer();
+        if ($mailer === '') {
             return [
                 'valid' => false,
                 'message' => 'Default mailer is not configured. Please configure SMTP settings.',
             ];
         }
 
-        $mailerConfig = config("mail.mailers.{$defaultMailer}");
+        $mailerConfig = config("mail.mailers.{$mailer}");
         if (! is_array($mailerConfig)) {
             return [
                 'valid' => false,
-                'message' => "Mail configuration for [{$defaultMailer}] is missing.",
+                'message' => "Mail configuration for [{$mailer}] is missing.",
             ];
         }
 
@@ -35,15 +34,7 @@ class EmailOtpMailConfiguration
             ];
         }
 
-        if (! app()->environment('testing') && in_array($transport, ['array', 'log'], true)) {
-            return [
-                'valid' => false,
-                'message' => 'Email OTP requires a real mail transport (smtp, ses, mailgun, postmark, or sendmail).',
-            ];
-        }
-
-        $fromAddress = (string) config('mail.from.address');
-        if ($fromAddress === '') {
+        if (EmailOtpSmtpSettings::from()['address'] === '') {
             return [
                 'valid' => false,
                 'message' => 'MAIL_FROM_ADDRESS must be configured before enabling Email OTP.',

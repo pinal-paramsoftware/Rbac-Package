@@ -64,7 +64,7 @@ class PackageConsumerInstallationTest extends TestCase
         $this->assertNotEmpty(config('rbac-suite.user_model'));
         $this->assertEquals('web', config('rbac-suite.guard'));
         $this->assertEquals('Admin', config('rbac-suite.roles.admin_name'));
-        $this->assertEquals('rbac-suite::layouts.master', config('rbac-suite.layout'));
+        $this->assertEquals('vendor/rbac-suite', config('rbac-suite.assets_prefix'));
 
         // All auth pipeline defaults merge seamlessly
         $this->assertNotNull(config('auth-pipeline.stages.email_otp.expiry_minutes'));
@@ -178,24 +178,24 @@ class PackageConsumerInstallationTest extends TestCase
         $this->seed(RbacSuiteDatabaseSeeder::class);
 
         // Verify all 7 authentication settings exist with expected defaults
-        $captcha = AuthSetting::where('AuthCode', AuthSetting::CODE_CAPTCHA)->first();
-        $emailOtp = AuthSetting::where('AuthCode', AuthSetting::CODE_EMAIL_OTP)->first();
-        $registration = AuthSetting::where('AuthCode', AuthSetting::CODE_REGISTRATION)->first();
+        $captcha = AuthSetting::where('auth_code', AuthSetting::CODE_CAPTCHA)->first();
+        $emailOtp = AuthSetting::where('auth_code', AuthSetting::CODE_EMAIL_OTP)->first();
+        $registration = AuthSetting::where('auth_code', AuthSetting::CODE_REGISTRATION)->first();
 
         $this->assertNotNull($captcha);
-        $this->assertEquals(1, $captcha->IsEnabled);
+        $this->assertEquals(1, $captcha->is_enabled);
 
         $this->assertNotNull($emailOtp);
-        $this->assertEquals(0, $emailOtp->IsEnabled);
-        $this->assertEquals(5, $emailOtp->OTPAttempt);
+        $this->assertEquals(0, $emailOtp->is_enabled);
+        $this->assertEquals(5, $emailOtp->otp_attempt);
 
         $this->assertNotNull($registration);
-        $this->assertEquals(1, $registration->IsEnabled);
+        $this->assertEquals(1, $registration->is_enabled);
 
         // Verify all 5 password rules exist
-        $minLength = PasswordRule::where('RuleCode', PasswordRule::RULE_MIN_LENGTH)->first();
+        $minLength = PasswordRule::where('rule_code', PasswordRule::RULE_MIN_LENGTH)->first();
         $this->assertNotNull($minLength);
-        $this->assertEquals(8, $minLength->RuleValue);
+        $this->assertEquals(8, $minLength->rule_value);
     }
 
     public function test_migration_safety_audit_preserves_external_tables_and_columns_on_rollback(): void

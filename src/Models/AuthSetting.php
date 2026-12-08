@@ -4,7 +4,6 @@ namespace Parth\LaravelRbacSuite\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Parth\LaravelRbacSuite\Http\Controllers\Auth\LoginController;
 
 class AuthSetting extends Model
 {
@@ -26,25 +25,15 @@ class AuthSetting extends Model
 
     public const CODE_SIGNUP_REGISTRATION = 'SIGNUP_REGISTRATION';
 
-    protected $primaryKey = 'AuthSettingId';
-
     protected $fillable = [
-        'AuthCode',
-        'AuthName',
-        'IsEnabled',
-        'OTPAttempt',
-        'OTPResetTime',
-        'OTPExpiryTime',
-        'CreatedOn',
-        'UpdatedOn',
-        'DeletionDate',
-        'IsActive',
-        'UserId',
+        'auth_code',
+        'auth_name',
+        'is_enabled',
+        'otp_attempt',
+        'otp_reset_time',
+        'otp_expiry_time',
+        'is_active',
     ];
-
-    public $timestamps = false;
-
-    protected $dates = ['CreatedOn', 'UpdatedOn', 'DeletionDate'];
 
     public function getTable(): string
     {
@@ -52,13 +41,13 @@ class AuthSetting extends Model
     }
 
     /**
-     * Helper method to get setting by AuthCode.
+     * Helper method to get setting by auth_code.
      */
     public static function getSetting(string $authCode): ?self
     {
-        return self::where('AuthCode', $authCode)
-            ->where('IsEnabled', 1)
-            ->where('IsActive', 1)
+        return self::where('auth_code', $authCode)
+            ->where('is_enabled', 1)
+            ->where('is_active', 1)
             ->first();
     }
 
@@ -71,67 +60,67 @@ class AuthSetting extends Model
     {
         return [
             [
-                'AuthCode' => self::CODE_CAPTCHA,
-                'AuthName' => 'Captcha',
-                'IsEnabled' => 1,
-                'OTPAttempt' => null,
-                'OTPResetTime' => null,
-                'OTPExpiryTime' => null,
-                'IsActive' => 1,
+                'auth_code' => self::CODE_CAPTCHA,
+                'auth_name' => 'Captcha',
+                'is_enabled' => 1,
+                'otp_attempt' => null,
+                'otp_reset_time' => null,
+                'otp_expiry_time' => null,
+                'is_active' => 1,
             ],
             [
-                'AuthCode' => self::CODE_EMAIL_OTP,
-                'AuthName' => 'Email OTP',
-                'IsEnabled' => 0,
-                'OTPAttempt' => 5,
-                'OTPResetTime' => 5,
-                'OTPExpiryTime' => 10,
-                'IsActive' => 1,
+                'auth_code' => self::CODE_EMAIL_OTP,
+                'auth_name' => 'Email OTP',
+                'is_enabled' => 0,
+                'otp_attempt' => 5,
+                'otp_reset_time' => 5,
+                'otp_expiry_time' => 10,
+                'is_active' => 1,
             ],
             [
-                'AuthCode' => self::CODE_MOBILE_OTP,
-                'AuthName' => 'Mobile OTP',
-                'IsEnabled' => 0,
-                'OTPAttempt' => 5,
-                'OTPResetTime' => 5,
-                'OTPExpiryTime' => 10,
-                'IsActive' => 1,
+                'auth_code' => self::CODE_MOBILE_OTP,
+                'auth_name' => 'Mobile OTP',
+                'is_enabled' => 0,
+                'otp_attempt' => 5,
+                'otp_reset_time' => 5,
+                'otp_expiry_time' => 10,
+                'is_active' => 1,
             ],
             [
-                'AuthCode' => self::CODE_WHATSAPP_OTP,
-                'AuthName' => 'WhatsApp OTP',
-                'IsEnabled' => 0,
-                'OTPAttempt' => 5,
-                'OTPResetTime' => 5,
-                'OTPExpiryTime' => 10,
-                'IsActive' => 1,
+                'auth_code' => self::CODE_WHATSAPP_OTP,
+                'auth_name' => 'WhatsApp OTP',
+                'is_enabled' => 0,
+                'otp_attempt' => 5,
+                'otp_reset_time' => 5,
+                'otp_expiry_time' => 10,
+                'is_active' => 1,
             ],
             [
-                'AuthCode' => self::CODE_TWO_FACTOR,
-                'AuthName' => 'Two-Factor Authentication',
-                'IsEnabled' => 0,
-                'OTPAttempt' => 5,
-                'OTPResetTime' => null,
-                'OTPExpiryTime' => 10,
-                'IsActive' => 1,
+                'auth_code' => self::CODE_TWO_FACTOR,
+                'auth_name' => 'Two-Factor Authentication',
+                'is_enabled' => 0,
+                'otp_attempt' => 5,
+                'otp_reset_time' => null,
+                'otp_expiry_time' => 10,
+                'is_active' => 1,
             ],
             [
-                'AuthCode' => self::CODE_MAC_FUNCTIONALITY,
-                'AuthName' => 'MAC Functionality',
-                'IsEnabled' => 0,
-                'OTPAttempt' => null,
-                'OTPResetTime' => null,
-                'OTPExpiryTime' => null,
-                'IsActive' => 1,
+                'auth_code' => self::CODE_MAC_FUNCTIONALITY,
+                'auth_name' => 'MAC Functionality',
+                'is_enabled' => 0,
+                'otp_attempt' => null,
+                'otp_reset_time' => null,
+                'otp_expiry_time' => null,
+                'is_active' => 1,
             ],
             [
-                'AuthCode' => self::CODE_REGISTRATION,
-                'AuthName' => 'Signup / Registration',
-                'IsEnabled' => 1,
-                'OTPAttempt' => null,
-                'OTPResetTime' => null,
-                'OTPExpiryTime' => null,
-                'IsActive' => 1,
+                'auth_code' => self::CODE_REGISTRATION,
+                'auth_name' => 'Signup / Registration',
+                'is_enabled' => 1,
+                'otp_attempt' => null,
+                'otp_reset_time' => null,
+                'otp_expiry_time' => null,
+                'is_active' => 1,
             ],
         ];
     }
@@ -143,43 +132,17 @@ class AuthSetting extends Model
     {
         self::ensureDefaultSettings();
 
-        return (bool) self::where('AuthCode', self::CODE_REGISTRATION)
-            ->where('IsActive', 1)
-            ->value('IsEnabled');
-    }
-
-    protected static function booted(): void
-    {
-        static::saved(function () {
-            self::clearCache();
-        });
-
-        static::deleted(function () {
-            self::clearCache();
-        });
-    }
-
-    public static function clearCache(): void
-    {
-        if (class_exists(LoginController::class)) {
-            LoginController::resetSettingsCache();
-        }
+        return (bool) self::where('auth_code', self::CODE_REGISTRATION)
+            ->where('is_active', 1)
+            ->value('is_enabled');
     }
 
     public static function ensureDefaultSettings(): void
     {
-        self::clearCache();
-        $now = now();
-
         foreach (self::defaultSettings() as $setting) {
             self::firstOrCreate(
-                ['AuthCode' => $setting['AuthCode']],
-                array_merge($setting, [
-                    'CreatedOn' => $now,
-                    'UpdatedOn' => $now,
-                    'DeletionDate' => null,
-                    'UserId' => null,
-                ])
+                ['auth_code' => $setting['auth_code']],
+                $setting
             );
         }
     }

@@ -3,8 +3,8 @@
 namespace Parth\LaravelRbacSuite\Http\Controllers\Auth;
 
 use Illuminate\Foundation\Auth\ConfirmsPasswords;
-use Illuminate\Support\Facades\Route;
 use Illuminate\View\View;
+use Parth\LaravelRbacSuite\Facades\RbacSuite;
 use Parth\LaravelRbacSuite\Http\Controllers\BaseController;
 
 class ConfirmPasswordController extends BaseController
@@ -16,12 +16,7 @@ class ConfirmPasswordController extends BaseController
      */
     public function redirectTo(): string
     {
-        $homeRoute = config('rbac-suite.routes.home', 'home');
-        if (Route::has($homeRoute)) {
-            return route($homeRoute);
-        }
-
-        return '/';
+        return RbacSuite::dashboardUrl();
     }
 
     /**

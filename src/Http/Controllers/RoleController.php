@@ -5,9 +5,9 @@ namespace Parth\LaravelRbacSuite\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
+use Parth\LaravelRbacSuite\Models\Permission;
+use Parth\LaravelRbacSuite\Models\Role;
 use Parth\LaravelRbacSuite\Traits\ResolvesEncryptedId;
-use Spatie\Permission\Models\Permission;
-use Spatie\Permission\Models\Role;
 
 class RoleController extends BaseController
 {

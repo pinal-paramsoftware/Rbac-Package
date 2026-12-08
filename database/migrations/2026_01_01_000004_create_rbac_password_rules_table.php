@@ -24,14 +24,12 @@ return new class extends Migration
 
         if (! Schema::hasTable($tableName)) {
             Schema::create($tableName, function (Blueprint $table) {
-                $table->id('RuleId');
-                $table->string('RuleCode', 50)->unique();
-                $table->string('RuleName', 100);
-                $table->boolean('IsEnabled')->default(1);
-                $table->integer('RuleValue')->nullable();
-                $table->timestamp('CreatedOn')->nullable();
-                $table->timestamp('UpdatedOn')->nullable();
-                $table->boolean('IsActive')->default(1);
+                $table->id();
+                $table->string('rule_code', 50)->unique();
+                $table->string('rule_name', 100);
+                $table->boolean('is_enabled')->default(1);
+                $table->integer('rule_value')->nullable();
+                $table->boolean('is_active')->default(1);
                 $table->timestamps();
             });
 

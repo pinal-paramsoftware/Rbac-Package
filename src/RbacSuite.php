@@ -5,6 +5,7 @@ namespace Parth\LaravelRbacSuite;
 use Illuminate\Contracts\Auth\Authenticatable;
 use Illuminate\Contracts\View\View;
 use Illuminate\Database\Eloquent\Model;
+use Parth\LaravelRbacSuite\Contracts\OtpGateway;
 
 class RbacSuite
 {
@@ -31,10 +32,13 @@ class RbacSuite
 
     /**
      * Get the configured user model class name.
+     * The ONLY place that reads rbac-suite.user_model: every controller, model,
+     * migration, seeder and command asks here (RbacSuite::userModel()).
+     * Empty setting -> the app's auth users model -> App\Models\User.
      */
     public function userModel(): string
     {
-        return config('rbac-suite.user_model', 'App\\Models\\User');
+        return config('rbac-suite.user_model') ?: (config('auth.providers.users.model') ?: 'App\\Models\\User');
     }
 
     /**
@@ -53,6 +57,24 @@ class RbacSuite
     public function guard(): string
     {
         return (string) config('rbac-suite.guard', 'web');
+    }
+
+    /**
+     * URL of the page users land on after login, register, password reset, confirm and
+     * verify, and when they open '/'. Set the route name in rbac-suite.routes.dashboard_route.
+     */
+    public function dashboardUrl(): string
+    {
+        return route(config('rbac-suite.routes.dashboard_route', 'dashboard'));
+    }
+
+    /**
+     * The gateway that sends the login OTP for a channel ('sms' or 'whatsapp').
+     * Set the class in rbac-suite.gateways.
+     */
+    public function otpGateway(string $channel): OtpGateway
+    {
+        return app(config('rbac-suite.gateways.'.$channel));
     }
 
     /**
@@ -81,22 +103,6 @@ class RbacSuite
         }
 
         return false;
-    }
-
-    /**
-     * Get the configured master layout view string with safe fallback.
-     */
-    public function layout(): string
-    {
-        return Support\RbacViewResolver::resolveLayout();
-    }
-
-    /**
-     * Static accessor for layout string resolution.
-     */
-    public static function getLayout(): string
-    {
-        return Support\RbacViewResolver::resolveLayout();
     }
 
     /**

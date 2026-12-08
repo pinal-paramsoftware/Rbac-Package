@@ -9,7 +9,6 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
-use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\ValidationException;
 use Parth\LaravelRbacSuite\Models\AuthProviderSetting;
 use Parth\LaravelRbacSuite\Models\AuthSetting;
@@ -26,17 +25,13 @@ use Parth\LaravelRbacSuite\Support\MobileOtpSmsSettings;
 use Parth\LaravelRbacSuite\Support\WhatsAppGatewaySettings;
 use Parth\LaravelRbacSuite\Support\WhatsAppOtpConfiguration;
 use PragmaRX\Google2FA\Google2FA;
+use Parth\LaravelRbacSuite\Facades\RbacSuite;
 
 class AuthSettingController extends BaseController
 {
     public function __construct(
         protected DeviceAuthorizationService $deviceAuthorizationService
     ) {}
-
-    protected function getUserModelClass(): string
-    {
-        return config('rbac-suite.user_model', 'App\\Models\\User');
-    }
 
     public function index(Request $request)
     {
@@ -52,17 +47,17 @@ class AuthSettingController extends BaseController
     {
         AuthSetting::ensureDefaultSettings();
 
-        $settings = AuthSetting::where('IsActive', 1)->get();
+        $settings = AuthSetting::where('is_active', 1)->get();
 
         return response()->json(
             $settings->map(function ($s) {
                 return [
-                    'authSettingId' => $s->AuthSettingId,
-                    'authCode' => $s->AuthCode,
-                    'isEnabled' => (bool) $s->IsEnabled,
-                    'otpattempt' => $s->OTPAttempt,
-                    'otpresetTime' => $s->OTPResetTime,
-                    'otpexpiryTime' => $s->OTPExpiryTime,
+                    'authSettingId' => $s->id,
+                    'authCode' => $s->auth_code,
+                    'isEnabled' => (bool) $s->is_enabled,
+                    'otpattempt' => $s->otp_attempt,
+                    'otpresetTime' => $s->otp_reset_time,
+                    'otpexpiryTime' => $s->otp_expiry_time,
                 ];
             })
         );
@@ -71,7 +66,7 @@ class AuthSettingController extends BaseController
     public function getSmtpSettings(Request $request)
     {
         $settings = EmailOtpSmtpSettings::resolve();
-        $emailSetting = AuthSetting::where('AuthCode', AuthSetting::CODE_EMAIL_OTP)->first();
+        $emailSetting = AuthSetting::where('auth_code', AuthSetting::CODE_EMAIL_OTP)->first();
 
         return response()->json([
             'host' => $settings['host'],
@@ -81,11 +76,11 @@ class AuthSettingController extends BaseController
             'from_address' => $settings['from_address'],
             'from_name' => $settings['from_name'],
             'has_password' => $settings['has_password'],
-            'authSettingId' => $emailSetting?->AuthSettingId,
-            'isEnabled' => (bool) ($emailSetting?->IsEnabled ?? false),
-            'otpattempt' => $emailSetting?->OTPAttempt ?? 5,
-            'otpresetTime' => $emailSetting?->OTPResetTime ?? 5,
-            'otpexpiryTime' => $emailSetting?->OTPExpiryTime ?? 10,
+            'authSettingId' => $emailSetting?->id,
+            'isEnabled' => (bool) ($emailSetting?->is_enabled ?? false),
+            'otpattempt' => $emailSetting?->otp_attempt ?? 5,
+            'otpresetTime' => $emailSetting?->otp_reset_time ?? 5,
+            'otpexpiryTime' => $emailSetting?->otp_expiry_time ?? 10,
         ]);
     }
 
@@ -143,65 +138,38 @@ class AuthSettingController extends BaseController
                 ? $submittedPassword
                 : $existingPassword;
 
-            $hasHostCol = Schema::hasColumn('auth_provider_settings', 'host');
-            $hasPortCol = Schema::hasColumn('auth_provider_settings', 'port');
-            $hasEncCol = Schema::hasColumn('auth_provider_settings', 'encryption');
-            $hasFromCol = Schema::hasColumn('auth_provider_settings', 'from_address');
-            $hasNameCol = Schema::hasColumn('auth_provider_settings', 'from_name');
-
-            $attributes = [
-                'provider_code' => AuthProviderSetting::PROVIDER_SMTP,
-                'url' => $data['host'],
+            $providerSettings->fill([
+                'host' => $data['host'],
+                'port' => (int) $data['port'],
+                'encryption' => $data['encryption'],
+                'from_address' => $data['from_address'],
+                'from_name' => $data['from_name'] !== '' ? $data['from_name'] : null,
                 'username' => $data['username'] !== '' ? $data['username'] : null,
                 'password' => $resolvedPassword !== '' ? $resolvedPassword : null,
-                'sender_id' => $data['from_address'],
-                'template' => $data['from_name'] !== '' ? $data['from_name'] : null,
-            ];
-
-            if ($hasHostCol) {
-                $attributes['host'] = $data['host'];
-            }
-            if ($hasPortCol) {
-                $attributes['port'] = (int) $data['port'];
-            }
-            if ($hasEncCol) {
-                $attributes['encryption'] = $data['encryption'];
-            }
-            if ($hasFromCol) {
-                $attributes['from_address'] = $data['from_address'];
-            }
-            if ($hasNameCol) {
-                $attributes['from_name'] = $data['from_name'] !== '' ? $data['from_name'] : null;
-            }
-
-            $providerSettings->fill($attributes);
+            ]);
             $providerSettings->save();
 
-            $emailSetting = AuthSetting::where('AuthCode', AuthSetting::CODE_EMAIL_OTP)->first();
+            $emailSetting = AuthSetting::where('auth_code', AuthSetting::CODE_EMAIL_OTP)->first();
             if ($emailSetting) {
                 $dirtyEmail = false;
                 if (isset($data['otpattempt']) && $data['otpattempt'] !== null) {
-                    $emailSetting->OTPAttempt = (int) $data['otpattempt'];
+                    $emailSetting->otp_attempt = (int) $data['otpattempt'];
                     $dirtyEmail = true;
                 }
                 if (isset($data['otpresetTime']) && $data['otpresetTime'] !== null) {
-                    $emailSetting->OTPResetTime = (int) $data['otpresetTime'];
+                    $emailSetting->otp_reset_time = (int) $data['otpresetTime'];
                     $dirtyEmail = true;
                 }
                 if (isset($data['otpexpiryTime']) && $data['otpexpiryTime'] !== null) {
-                    $emailSetting->OTPExpiryTime = (int) $data['otpexpiryTime'];
+                    $emailSetting->otp_expiry_time = (int) $data['otpexpiryTime'];
                     $dirtyEmail = true;
                 }
                 if ($dirtyEmail) {
-                    $emailSetting->UpdatedOn = Carbon::now();
                     $emailSetting->save();
                 }
             }
 
             DB::commit();
-
-            EmailOtpSmtpSettings::apply();
-            AuthSetting::clearCache();
 
             return response()->json([
                 'result' => true,
@@ -218,11 +186,6 @@ class AuthSettingController extends BaseController
                 'message' => 'Unable to save SMTP settings. Please try again.',
             ], 500);
         }
-    }
-
-    public function updateEmailSettings(Request $request)
-    {
-        return $this->updateSmtpSettings($request);
     }
 
     public function sendTestEmail(Request $request)
@@ -300,17 +263,11 @@ class AuthSettingController extends BaseController
         }
 
         try {
-            EmailOtpSmtpSettings::apply();
+            $from = EmailOtpSmtpSettings::from();
 
-            $fromAddress = (string) config('mail.from.address');
-            $fromName = (string) config('mail.from.name');
-
-            $emailView = rbac_view_name('emails.smtp-test');
-            Mail::send($emailView, [], function ($message) use ($recipientEmail, $fromAddress, $fromName): void {
-                if ($fromAddress !== '' && method_exists($message, 'from')) {
-                    $message->from($fromAddress, $fromName !== '' ? $fromName : null);
-                }
-                $message->to($recipientEmail)
+            Mail::mailer(EmailOtpSmtpSettings::mailer())->send(rbac_view_name('emails.smtp-test'), [], function ($message) use ($recipientEmail, $from): void {
+                $message->from($from['address'], $from['name'] !== '' ? $from['name'] : null)
+                    ->to($recipientEmail)
                     ->subject('SMTP Configuration Test Email');
             });
 
@@ -341,7 +298,7 @@ class AuthSettingController extends BaseController
     public function getWhatsAppGatewaySettings(Request $request)
     {
         $settings = WhatsAppGatewaySettings::resolve();
-        $whatsAppSetting = AuthSetting::where('AuthCode', AuthSetting::CODE_WHATSAPP_OTP)->first();
+        $whatsAppSetting = AuthSetting::where('auth_code', AuthSetting::CODE_WHATSAPP_OTP)->first();
 
         return response()->json([
             'url' => $settings['url'],
@@ -352,11 +309,11 @@ class AuthSettingController extends BaseController
             'verify_ssl' => $settings['verify_ssl'],
             'has_token' => $settings['has_token'],
             'has_password' => $settings['has_password'],
-            'authSettingId' => $whatsAppSetting?->AuthSettingId,
-            'isEnabled' => (bool) ($whatsAppSetting?->IsEnabled ?? false),
-            'otpattempt' => $whatsAppSetting?->OTPAttempt ?? 5,
-            'otpresetTime' => $whatsAppSetting?->OTPResetTime ?? 5,
-            'otpexpiryTime' => $whatsAppSetting?->OTPExpiryTime ?? 10,
+            'authSettingId' => $whatsAppSetting?->id,
+            'isEnabled' => (bool) ($whatsAppSetting?->is_enabled ?? false),
+            'otpattempt' => $whatsAppSetting?->otp_attempt ?? 5,
+            'otpresetTime' => $whatsAppSetting?->otp_reset_time ?? 5,
+            'otpexpiryTime' => $whatsAppSetting?->otp_expiry_time ?? 10,
         ]);
     }
 
@@ -429,23 +386,22 @@ class AuthSettingController extends BaseController
             ]);
             $providerSettings->save();
 
-            $whatsAppSetting = AuthSetting::where('AuthCode', AuthSetting::CODE_WHATSAPP_OTP)->first();
+            $whatsAppSetting = AuthSetting::where('auth_code', AuthSetting::CODE_WHATSAPP_OTP)->first();
             if ($whatsAppSetting) {
                 $dirtyWhatsApp = false;
                 if (isset($data['otpattempt']) && $data['otpattempt'] !== null) {
-                    $whatsAppSetting->OTPAttempt = (int) $data['otpattempt'];
+                    $whatsAppSetting->otp_attempt = (int) $data['otpattempt'];
                     $dirtyWhatsApp = true;
                 }
                 if (isset($data['otpresetTime']) && $data['otpresetTime'] !== null) {
-                    $whatsAppSetting->OTPResetTime = (int) $data['otpresetTime'];
+                    $whatsAppSetting->otp_reset_time = (int) $data['otpresetTime'];
                     $dirtyWhatsApp = true;
                 }
                 if (isset($data['otpexpiryTime']) && $data['otpexpiryTime'] !== null) {
-                    $whatsAppSetting->OTPExpiryTime = (int) $data['otpexpiryTime'];
+                    $whatsAppSetting->otp_expiry_time = (int) $data['otpexpiryTime'];
                     $dirtyWhatsApp = true;
                 }
                 if ($dirtyWhatsApp) {
-                    $whatsAppSetting->UpdatedOn = Carbon::now();
                     $whatsAppSetting->save();
                 }
             }
@@ -453,7 +409,6 @@ class AuthSettingController extends BaseController
             DB::commit();
 
             WhatsAppGatewaySettings::apply();
-            AuthSetting::clearCache();
 
             return response()->json([
                 'result' => true,
@@ -475,7 +430,7 @@ class AuthSettingController extends BaseController
     public function getMobileOtpGatewaySettings(Request $request)
     {
         $settings = MobileOtpSmsSettings::resolve();
-        $mobileSetting = AuthSetting::where('AuthCode', AuthSetting::CODE_MOBILE_OTP)->first();
+        $mobileSetting = AuthSetting::where('auth_code', AuthSetting::CODE_MOBILE_OTP)->first();
 
         return response()->json([
             'url' => $settings['url'],
@@ -486,11 +441,11 @@ class AuthSettingController extends BaseController
             'verify_ssl' => $settings['verify_ssl'],
             'has_token' => $settings['has_token'],
             'has_password' => $settings['has_password'],
-            'authSettingId' => $mobileSetting?->AuthSettingId,
-            'isEnabled' => (bool) ($mobileSetting?->IsEnabled ?? false),
-            'otpattempt' => $mobileSetting?->OTPAttempt ?? 5,
-            'otpresetTime' => $mobileSetting?->OTPResetTime ?? 5,
-            'otpexpiryTime' => $mobileSetting?->OTPExpiryTime ?? 10,
+            'authSettingId' => $mobileSetting?->id,
+            'isEnabled' => (bool) ($mobileSetting?->is_enabled ?? false),
+            'otpattempt' => $mobileSetting?->otp_attempt ?? 5,
+            'otpresetTime' => $mobileSetting?->otp_reset_time ?? 5,
+            'otpexpiryTime' => $mobileSetting?->otp_expiry_time ?? 10,
         ]);
     }
 
@@ -563,23 +518,22 @@ class AuthSettingController extends BaseController
             ]);
             $providerSettings->save();
 
-            $mobileSetting = AuthSetting::where('AuthCode', AuthSetting::CODE_MOBILE_OTP)->first();
+            $mobileSetting = AuthSetting::where('auth_code', AuthSetting::CODE_MOBILE_OTP)->first();
             if ($mobileSetting) {
                 $dirtyMobile = false;
                 if (isset($data['otpattempt']) && $data['otpattempt'] !== null) {
-                    $mobileSetting->OTPAttempt = (int) $data['otpattempt'];
+                    $mobileSetting->otp_attempt = (int) $data['otpattempt'];
                     $dirtyMobile = true;
                 }
                 if (isset($data['otpresetTime']) && $data['otpresetTime'] !== null) {
-                    $mobileSetting->OTPResetTime = (int) $data['otpresetTime'];
+                    $mobileSetting->otp_reset_time = (int) $data['otpresetTime'];
                     $dirtyMobile = true;
                 }
                 if (isset($data['otpexpiryTime']) && $data['otpexpiryTime'] !== null) {
-                    $mobileSetting->OTPExpiryTime = (int) $data['otpexpiryTime'];
+                    $mobileSetting->otp_expiry_time = (int) $data['otpexpiryTime'];
                     $dirtyMobile = true;
                 }
                 if ($dirtyMobile) {
-                    $mobileSetting->UpdatedOn = Carbon::now();
                     $mobileSetting->save();
                 }
             }
@@ -587,7 +541,6 @@ class AuthSettingController extends BaseController
             DB::commit();
 
             MobileOtpSmsSettings::apply();
-            AuthSetting::clearCache();
 
             return response()->json([
                 'result' => true,
@@ -604,16 +557,6 @@ class AuthSettingController extends BaseController
                 'message' => 'Unable to save Mobile OTP SMS gateway settings.',
             ], 500);
         }
-    }
-
-    public function getSmsGatewaySettings(Request $request)
-    {
-        return $this->getMobileOtpGatewaySettings($request);
-    }
-
-    public function updateSmsGatewaySettings(Request $request)
-    {
-        return $this->updateMobileOtpGatewaySettings($request);
     }
 
     public function getCaptchaSettings(Request $request)
@@ -670,7 +613,6 @@ class AuthSettingController extends BaseController
             DB::commit();
 
             CaptchaSettings::apply();
-            AuthSetting::clearCache();
 
             return response()->json([
                 'result' => true,
@@ -694,22 +636,22 @@ class AuthSettingController extends BaseController
         AuthSetting::ensureDefaultSettings();
 
         $setting = AuthSetting::query()
-            ->where('AuthCode', AuthSetting::CODE_TWO_FACTOR)
-            ->where('IsActive', 1)
+            ->where('auth_code', AuthSetting::CODE_TWO_FACTOR)
+            ->where('is_active', 1)
             ->first();
 
         $twoFactorProfile = $this->resolveTwoFactorProfile();
-        $secret = (string) ($twoFactorProfile?->google2fa_secret ?? $twoFactorProfile?->secret_key ?? '');
+        $secret = (string) ($twoFactorProfile?->secret_key ?? '');
 
         return response()->json([
-            'authSettingId' => $setting?->AuthSettingId,
-            'isEnabled' => (bool) ($setting?->IsEnabled ?? false),
-            'otpattempt' => $setting?->OTPAttempt,
-            'otpexpiryTime' => $setting?->OTPExpiryTime,
-            'google2fa_enabled' => (bool) ($twoFactorProfile?->google2fa_enabled ?? $twoFactorProfile?->is_enabled ?? false),
+            'authSettingId' => $setting?->id,
+            'isEnabled' => (bool) ($setting?->is_enabled ?? false),
+            'otpattempt' => $setting?->otp_attempt,
+            'otpexpiryTime' => $setting?->otp_expiry_time,
+            'google2fa_enabled' => (bool) ($twoFactorProfile?->is_enabled ?? false),
             'has_secret' => $secret !== '',
             'has_google2fa_secret' => $secret !== '',
-            'totalUsers' => $this->getUserModelClass()::query()->count(),
+            'totalUsers' => RbacSuite::userModel()::query()->count(),
             'configuredUsers' => UserTwoFactor::query()->where('is_enabled', 1)->count(),
             'activeRows' => UserTwoFactor::query()->where('is_active', 1)->count(),
         ]);
@@ -719,27 +661,27 @@ class AuthSettingController extends BaseController
     {
         AuthSetting::ensureDefaultSettings();
 
-        $settingId = $request->input('AuthSettingId') ?? $request->input('authSettingId');
+        $settingId = $request->input('id') ?? $request->input('authSettingId');
         if (! $settingId) {
-            $settingId = AuthSetting::where('AuthCode', AuthSetting::CODE_TWO_FACTOR)->value('AuthSettingId');
+            $settingId = AuthSetting::where('auth_code', AuthSetting::CODE_TWO_FACTOR)->value('id');
         }
 
         $normalized = array_merge($request->all(), [
-            'AuthSettingId' => $settingId,
+            'id' => $settingId,
             'Otpattempt' => $request->input('Otpattempt') ?? $request->input('otpattempt'),
             'OtpexpiryTime' => $request->input('OtpexpiryTime') ?? $request->input('otpexpiryTime'),
         ]);
 
         $data = validator($normalized, [
-            'AuthSettingId' => 'required|integer',
-            'IsEnabled' => 'required|boolean',
+            'id' => 'required|integer',
+            'is_enabled' => 'required|boolean',
             'Otpattempt' => 'nullable|integer|min:1|max:10',
             'OtpexpiryTime' => 'nullable|integer|min:1|max:120',
             'google2fa_enabled' => 'nullable|boolean',
             'google2fa_secret' => 'nullable|string|min:16|max:255',
         ])->validate();
 
-        if ((bool) $data['IsEnabled'] && (($data['Otpattempt'] ?? null) === null || ($data['OtpexpiryTime'] ?? null) === null)) {
+        if ((bool) $data['is_enabled'] && (($data['Otpattempt'] ?? null) === null || ($data['OtpexpiryTime'] ?? null) === null)) {
             return response()->json([
                 'result' => false,
                 'message' => '2FA attempts and expiry time are required when Two-Factor Authentication is enabled.',
@@ -748,39 +690,34 @@ class AuthSettingController extends BaseController
 
         DB::beginTransaction();
         try {
-            $setting = AuthSetting::find($data['AuthSettingId']);
+            $setting = AuthSetting::find($data['id']);
             if (! $setting) {
-                $setting = AuthSetting::where('AuthCode', AuthSetting::CODE_TWO_FACTOR)->first();
+                $setting = AuthSetting::where('auth_code', AuthSetting::CODE_TWO_FACTOR)->first();
             }
 
             if ($setting) {
                 $setting->fill([
-                    'IsEnabled' => $data['IsEnabled'] ? 1 : 0,
-                    'OTPAttempt' => $data['Otpattempt'] ?? $setting->OTPAttempt,
-                    'OTPExpiryTime' => $data['OtpexpiryTime'] ?? $setting->OTPExpiryTime ?? 10,
-                    'UpdatedOn' => Carbon::now(),
+                    'is_enabled' => $data['is_enabled'] ? 1 : 0,
+                    'otp_attempt' => $data['Otpattempt'] ?? $setting->otp_attempt,
+                    'otp_expiry_time' => $data['OtpexpiryTime'] ?? $setting->otp_expiry_time ?? 10,
                 ]);
                 $setting->save();
             } else {
                 AuthSetting::create([
-                    'AuthCode' => AuthSetting::CODE_TWO_FACTOR,
-                    'AuthName' => 'Two-Factor Authentication',
-                    'IsEnabled' => $data['IsEnabled'] ? 1 : 0,
-                    'OTPAttempt' => $data['Otpattempt'] ?? 5,
-                    'OTPResetTime' => null,
-                    'OTPExpiryTime' => $data['OtpexpiryTime'] ?? 10,
-                    'CreatedOn' => Carbon::now(),
-                    'UpdatedOn' => Carbon::now(),
-                    'IsActive' => 1,
+                    'auth_code' => AuthSetting::CODE_TWO_FACTOR,
+                    'auth_name' => 'Two-Factor Authentication',
+                    'is_enabled' => $data['is_enabled'] ? 1 : 0,
+                    'otp_attempt' => $data['Otpattempt'] ?? 5,
+                    'otp_reset_time' => null,
+                    'otp_expiry_time' => $data['OtpexpiryTime'] ?? 10,
+                    'is_active' => 1,
                 ]);
             }
 
-            $this->syncUserTwoFactorRows((bool) $data['IsEnabled']);
-            $this->saveTwoFactorProfileSettings($data, (bool) $data['IsEnabled']);
+            $this->syncUserTwoFactorRows((bool) $data['is_enabled']);
+            $this->saveTwoFactorProfileSettings($data, (bool) $data['is_enabled']);
 
             DB::commit();
-
-            AuthSetting::clearCache();
 
             return response()->json([
                 'result' => true,
@@ -807,14 +744,14 @@ class AuthSettingController extends BaseController
         AuthSetting::ensureDefaultSettings();
 
         $validAuthCodes = collect(AuthSetting::defaultSettings())
-            ->pluck('AuthCode')
+            ->pluck('auth_code')
             ->all();
 
         $rawInput = $request->all();
         if (isset($rawInput['settings']) && is_array($rawInput['settings'])) {
             $rawInput = $rawInput['settings'];
         }
-        if (Arr::isAssoc($rawInput) && (isset($rawInput['AuthCode']) || isset($rawInput['authCode']))) {
+        if (Arr::isAssoc($rawInput) && (isset($rawInput['auth_code']) || isset($rawInput['authCode']))) {
             $rawInput = [$rawInput];
         }
 
@@ -825,20 +762,20 @@ class AuthSettingController extends BaseController
                     continue;
                 }
                 $normalizedInput[] = [
-                    'AuthSettingId' => $item['AuthSettingId'] ?? $item['authSettingId'] ?? null,
-                    'AuthCode' => $item['AuthCode'] ?? $item['authCode'] ?? null,
-                    'IsEnabled' => $item['IsEnabled'] ?? $item['isEnabled'] ?? null,
-                    'Otpattempt' => $item['OTPAttempt'] ?? $item['Otpattempt'] ?? $item['otpattempt'] ?? null,
-                    'OtpresetTime' => $item['OTPResetTime'] ?? $item['OtpresetTime'] ?? $item['otpresetTime'] ?? null,
-                    'OtpexpiryTime' => $item['OTPExpiryTime'] ?? $item['OtpexpiryTime'] ?? $item['otpexpiryTime'] ?? null,
+                    'id' => $item['id'] ?? $item['authSettingId'] ?? null,
+                    'auth_code' => $item['auth_code'] ?? $item['authCode'] ?? null,
+                    'is_enabled' => $item['is_enabled'] ?? $item['isEnabled'] ?? null,
+                    'Otpattempt' => $item['otp_attempt'] ?? $item['Otpattempt'] ?? $item['otpattempt'] ?? null,
+                    'OtpresetTime' => $item['otp_reset_time'] ?? $item['OtpresetTime'] ?? $item['otpresetTime'] ?? null,
+                    'OtpexpiryTime' => $item['otp_expiry_time'] ?? $item['OtpexpiryTime'] ?? $item['otpexpiryTime'] ?? null,
                 ];
             }
         }
 
         $validator = validator($normalizedInput, [
-            '*.AuthSettingId' => 'nullable|integer',
-            '*.AuthCode' => 'required|string|in:'.implode(',', $validAuthCodes),
-            '*.IsEnabled' => 'required|boolean',
+            '*.id' => 'nullable|integer',
+            '*.auth_code' => 'required|string|in:'.implode(',', $validAuthCodes),
+            '*.is_enabled' => 'required|boolean',
             '*.Otpattempt' => 'nullable|integer|min:1|max:10',
             '*.OtpresetTime' => 'nullable|integer|min:1|max:60',
             '*.OtpexpiryTime' => 'nullable|integer|min:1|max:120',
@@ -874,16 +811,16 @@ class AuthSettingController extends BaseController
             AuthSetting::CODE_MAC_FUNCTIONALITY,
         ];
 
-        $submittedLoginMethods = collect($data)->whereIn('AuthCode', $loginMethods);
+        $submittedLoginMethods = collect($data)->whereIn('auth_code', $loginMethods);
         if ($submittedLoginMethods->isNotEmpty()) {
-            $anySubmittedLoginEnabled = $submittedLoginMethods->contains(fn ($item) => (bool) $item['IsEnabled']);
+            $anySubmittedLoginEnabled = $submittedLoginMethods->contains(fn ($item) => (bool) $item['is_enabled']);
             if (! $anySubmittedLoginEnabled) {
-                $submittedCodes = collect($data)->pluck('AuthCode')->all();
+                $submittedCodes = collect($data)->pluck('auth_code')->all();
                 $existingEnabledOther = AuthSetting::query()
-                    ->where('IsActive', 1)
-                    ->where('IsEnabled', 1)
-                    ->whereIn('AuthCode', $loginMethods)
-                    ->whereNotIn('AuthCode', $submittedCodes)
+                    ->where('is_active', 1)
+                    ->where('is_enabled', 1)
+                    ->whereIn('auth_code', $loginMethods)
+                    ->whereNotIn('auth_code', $submittedCodes)
                     ->exists();
 
                 if (! $existingEnabledOther) {
@@ -899,8 +836,8 @@ class AuthSettingController extends BaseController
         }
 
         foreach ($data as $item) {
-            $authCode = $item['AuthCode'];
-            $isEnabled = (bool) $item['IsEnabled'];
+            $authCode = $item['auth_code'];
+            $isEnabled = (bool) $item['is_enabled'];
 
             $isOtpMethod = in_array($authCode, [
                 AuthSetting::CODE_EMAIL_OTP,
@@ -909,10 +846,10 @@ class AuthSettingController extends BaseController
             ], true);
 
             if ($isOtpMethod && $isEnabled) {
-                $existing = AuthSetting::where('AuthCode', $authCode)->first();
-                $attemptCheck = $item['Otpattempt'] ?? $existing?->OTPAttempt;
-                $resetCheck = $item['OtpresetTime'] ?? $existing?->OTPResetTime;
-                $expiryCheck = $item['OtpexpiryTime'] ?? $existing?->OTPExpiryTime;
+                $existing = AuthSetting::where('auth_code', $authCode)->first();
+                $attemptCheck = $item['Otpattempt'] ?? $existing?->otp_attempt;
+                $resetCheck = $item['OtpresetTime'] ?? $existing?->otp_reset_time;
+                $expiryCheck = $item['OtpexpiryTime'] ?? $existing?->otp_expiry_time;
 
                 if ($attemptCheck === null || $resetCheck === null || $expiryCheck === null) {
                     return response()->json([
@@ -982,9 +919,9 @@ class AuthSettingController extends BaseController
                 $expiry = $item['OtpexpiryTime'] ?? null;
 
                 if ($attempt === null || $expiry === null) {
-                    $existing = AuthSetting::where('AuthCode', AuthSetting::CODE_TWO_FACTOR)->first();
-                    $attempt ??= $existing?->OTPAttempt;
-                    $expiry ??= $existing?->OTPExpiryTime;
+                    $existing = AuthSetting::where('auth_code', AuthSetting::CODE_TWO_FACTOR)->first();
+                    $attempt ??= $existing?->otp_attempt;
+                    $expiry ??= $existing?->otp_expiry_time;
                 }
 
                 if ($attempt === null || $expiry === null) {
@@ -1002,13 +939,13 @@ class AuthSettingController extends BaseController
         DB::beginTransaction();
         try {
             foreach ($data as $item) {
-                $authCode = $item['AuthCode'];
+                $authCode = $item['auth_code'];
                 $setting = null;
-                if (! empty($item['AuthSettingId'])) {
-                    $setting = AuthSetting::find($item['AuthSettingId']);
+                if (! empty($item['id'])) {
+                    $setting = AuthSetting::find($item['id']);
                 }
                 if (! $setting) {
-                    $setting = AuthSetting::where('AuthCode', $authCode)->first();
+                    $setting = AuthSetting::where('auth_code', $authCode)->first();
                 }
 
                 $attempt = $item['Otpattempt'] ?? null;
@@ -1016,51 +953,46 @@ class AuthSettingController extends BaseController
                 $expiry = $item['OtpexpiryTime'] ?? null;
 
                 if ($authCode === AuthSetting::CODE_TWO_FACTOR && $expiry === null && $setting) {
-                    $expiry = $setting->OTPExpiryTime ?? 10;
+                    $expiry = $setting->otp_expiry_time ?? 10;
                 }
 
                 if ($setting) {
                     $updateAttributes = [
-                        'IsEnabled' => $item['IsEnabled'] ? 1 : 0,
-                        'UpdatedOn' => Carbon::now(),
+                        'is_enabled' => $item['is_enabled'] ? 1 : 0,
                     ];
                     if (array_key_exists('Otpattempt', $item) && $item['Otpattempt'] !== null) {
-                        $updateAttributes['OTPAttempt'] = $attempt;
+                        $updateAttributes['otp_attempt'] = $attempt;
                     }
                     if (array_key_exists('OtpresetTime', $item) && $item['OtpresetTime'] !== null) {
-                        $updateAttributes['OTPResetTime'] = $reset;
+                        $updateAttributes['otp_reset_time'] = $reset;
                     }
                     if (array_key_exists('OtpexpiryTime', $item) && $item['OtpexpiryTime'] !== null) {
-                        $updateAttributes['OTPExpiryTime'] = $expiry;
+                        $updateAttributes['otp_expiry_time'] = $expiry;
                     }
                     $setting->fill($updateAttributes);
                     $setting->save();
                 } else {
                     $authName = $authCode === AuthSetting::CODE_REGISTRATION ? 'Signup / Registration' : $authCode;
                     AuthSetting::create([
-                        'AuthCode' => $authCode,
-                        'AuthName' => $authName,
-                        'IsEnabled' => $item['IsEnabled'] ? 1 : 0,
-                        'OTPAttempt' => $attempt,
-                        'OTPResetTime' => $reset,
-                        'OTPExpiryTime' => $expiry,
-                        'CreatedOn' => Carbon::now(),
-                        'UpdatedOn' => Carbon::now(),
-                        'IsActive' => 1,
+                        'auth_code' => $authCode,
+                        'auth_name' => $authName,
+                        'is_enabled' => $item['is_enabled'] ? 1 : 0,
+                        'otp_attempt' => $attempt,
+                        'otp_reset_time' => $reset,
+                        'otp_expiry_time' => $expiry,
+                        'is_active' => 1,
                     ]);
                 }
             }
 
             $twoFactorSetting = collect($data)
-                ->firstWhere('AuthCode', AuthSetting::CODE_TWO_FACTOR);
+                ->firstWhere('auth_code', AuthSetting::CODE_TWO_FACTOR);
 
             if (is_array($twoFactorSetting)) {
-                $this->syncUserTwoFactorRows((bool) $twoFactorSetting['IsEnabled']);
+                $this->syncUserTwoFactorRows((bool) $twoFactorSetting['is_enabled']);
             }
 
             DB::commit();
-
-            AuthSetting::clearCache();
 
             return response()->json([
                 'result' => true,
@@ -1077,19 +1009,18 @@ class AuthSettingController extends BaseController
         }
     }
 
-    private function syncUserTwoFactorRows(bool $isEnabled): void
+    protected function syncUserTwoFactorRows(bool $isEnabled): void
     {
         $now = Carbon::now();
 
-        $this->getUserModelClass()::query()
+        RbacSuite::userModel()::query()
             ->select('id')
             ->orderBy('id')
             ->chunk(200, function ($users) use ($isEnabled, $now): void {
                 foreach ($users as $user) {
                     UserTwoFactor::query()->updateOrCreate(
-                        ['emp_id' => $user->id],
+                        ['user_id' => $user->id],
                         [
-                            'user_id' => $user->id,
                             'is_active' => $isEnabled ? 1 : 0,
                             'created_at' => $now,
                             'updated_at' => $now,
@@ -1099,7 +1030,7 @@ class AuthSettingController extends BaseController
             });
     }
 
-    private function saveTwoFactorProfileSettings(array $data, bool $isTwoFactorGloballyEnabled): void
+    protected function saveTwoFactorProfileSettings(array $data, bool $isTwoFactorGloballyEnabled): void
     {
         $google2faEnabled = array_key_exists('google2fa_enabled', $data)
             ? (bool) $data['google2fa_enabled']
@@ -1107,23 +1038,20 @@ class AuthSettingController extends BaseController
 
         $targetUserId = Auth::id();
         if (! $targetUserId) {
-            $targetUserId = (int) $this->getUserModelClass()::query()->orderBy('id')->value('id');
+            $targetUserId = (int) RbacSuite::userModel()::query()->orderBy('id')->value('id');
         }
 
         if ($targetUserId <= 0) {
             return;
         }
 
-        $existing = UserTwoFactor::query()
-            ->where('emp_id', $targetUserId)
-            ->orWhere('user_id', $targetUserId)
-            ->first();
+        $existing = UserTwoFactor::query()->where('user_id', $targetUserId)->first();
 
         if (! $existing) {
             $existing = $this->resolveTwoFactorProfile();
         }
 
-        $existingSecret = (string) ($existing?->google2fa_secret ?? $existing?->secret_key ?? '');
+        $existingSecret = (string) ($existing?->secret_key ?? '');
 
         // If a secret was explicitly provided in the request, use it.
         // Otherwise, ALWAYS preserve the existing secret so it is never overwritten or lost.
@@ -1139,27 +1067,21 @@ class AuthSettingController extends BaseController
         }
 
         UserTwoFactor::query()->updateOrCreate(
-            ['emp_id' => $targetUserId],
+            ['user_id' => $targetUserId],
             [
-                'user_id' => $targetUserId,
                 'is_active' => $isTwoFactorGloballyEnabled ? 1 : 0,
                 'is_enabled' => $google2faEnabled ? 1 : 0,
-                'google2fa_enabled' => $google2faEnabled ? 1 : 0,
                 'secret_key' => $secret,
-                'google2fa_secret' => $secret,
                 'updated_at' => Carbon::now(),
             ]
         );
     }
 
-    private function resolveTwoFactorProfile(): ?UserTwoFactor
+    protected function resolveTwoFactorProfile(): ?UserTwoFactor
     {
         $userId = Auth::id();
         if ($userId) {
-            $profile = UserTwoFactor::query()
-                ->where('emp_id', $userId)
-                ->orWhere('user_id', $userId)
-                ->first();
+            $profile = UserTwoFactor::query()->where('user_id', $userId)->first();
             if ($profile) {
                 return $profile;
             }
@@ -1175,16 +1097,16 @@ class AuthSettingController extends BaseController
     {
         PasswordRule::ensureDefaultRules();
 
-        $rules = PasswordRule::where('IsActive', 1)->get();
+        $rules = PasswordRule::where('is_active', 1)->get();
 
         return response()->json(
             $rules->map(function ($r) {
                 return [
-                    'ruleId' => $r->RuleId,
-                    'ruleCode' => $r->RuleCode,
-                    'ruleName' => $r->RuleName,
-                    'ruleValue' => (int) $r->RuleValue,
-                    'isEnabled' => (bool) $r->IsEnabled,
+                    'ruleId' => $r->id,
+                    'ruleCode' => $r->rule_code,
+                    'ruleName' => $r->rule_name,
+                    'ruleValue' => (int) $r->rule_value,
+                    'isEnabled' => (bool) $r->is_enabled,
                 ];
             })
         );
@@ -1197,7 +1119,7 @@ class AuthSettingController extends BaseController
     {
         try {
             $rawRules = $request->input('rules', $request->all());
-            if (Arr::isAssoc($rawRules) && (isset($rawRules['RuleCode']) || isset($rawRules['ruleCode']))) {
+            if (Arr::isAssoc($rawRules) && (isset($rawRules['rule_code']) || isset($rawRules['ruleCode']))) {
                 $rawRules = [$rawRules];
             }
 
@@ -1214,27 +1136,27 @@ class AuthSettingController extends BaseController
                     continue;
                 }
 
-                $ruleCode = strtoupper(trim((string) ($rule['RuleCode'] ?? $rule['ruleCode'] ?? '')));
-                $isEnabled = filter_var($rule['IsEnabled'] ?? $rule['isEnabled'] ?? false, FILTER_VALIDATE_BOOLEAN);
+                $ruleCode = strtoupper(trim((string) ($rule['rule_code'] ?? $rule['ruleCode'] ?? '')));
+                $isEnabled = filter_var($rule['is_enabled'] ?? $rule['isEnabled'] ?? false, FILTER_VALIDATE_BOOLEAN);
 
-                $ruleValue = isset($rule['RuleValue']) ? (int) $rule['RuleValue'] : (isset($rule['ruleValue']) ? (int) $rule['ruleValue'] : null);
+                $ruleValue = isset($rule['rule_value']) ? (int) $rule['rule_value'] : (isset($rule['ruleValue']) ? (int) $rule['ruleValue'] : null);
                 if ($ruleValue === null || $ruleValue <= 0) {
                     $ruleValue = ($ruleCode === PasswordRule::RULE_MIN_LENGTH) ? 8 : 1;
                 }
 
                 $normalizedRules[] = [
-                    'RuleId' => (int) ($rule['RuleId'] ?? $rule['ruleId'] ?? 0),
-                    'RuleCode' => $ruleCode,
-                    'IsEnabled' => $isEnabled,
-                    'RuleValue' => $ruleValue,
+                    'id' => (int) ($rule['id'] ?? $rule['ruleId'] ?? 0),
+                    'rule_code' => $ruleCode,
+                    'is_enabled' => $isEnabled,
+                    'rule_value' => $ruleValue,
                 ];
             }
 
             $validator = validator($normalizedRules, [
                 '*' => 'required|array',
-                '*.RuleCode' => 'required|string|in:MIN_LENGTH,UPPERCASE,LOWERCASE,NUMBER,SPECIAL_CHAR',
-                '*.IsEnabled' => 'required|boolean',
-                '*.RuleValue' => 'required|integer|min:1',
+                '*.rule_code' => 'required|string|in:MIN_LENGTH,UPPERCASE,LOWERCASE,NUMBER,SPECIAL_CHAR',
+                '*.is_enabled' => 'required|boolean',
+                '*.rule_value' => 'required|integer|min:1',
             ]);
 
             if ($validator->fails()) {
@@ -1259,17 +1181,13 @@ class AuthSettingController extends BaseController
 
             $updatedCount = 0;
             foreach ($data as $rule) {
-                $ruleName = $ruleNameMap[$rule['RuleCode']] ?? $rule['RuleCode'];
+                $ruleName = $ruleNameMap[$rule['rule_code']] ?? $rule['rule_code'];
 
-                $ruleRecord = PasswordRule::firstOrNew(['RuleCode' => $rule['RuleCode']]);
-                $ruleRecord->RuleName = $ruleName;
-                $ruleRecord->RuleValue = $rule['RuleValue'];
-                $ruleRecord->IsEnabled = $rule['IsEnabled'] ? 1 : 0;
-                $ruleRecord->IsActive = 1;
-                $ruleRecord->UpdatedOn = Carbon::now();
-                if (! $ruleRecord->exists) {
-                    $ruleRecord->CreatedOn = Carbon::now();
-                }
+                $ruleRecord = PasswordRule::firstOrNew(['rule_code' => $rule['rule_code']]);
+                $ruleRecord->rule_name = $ruleName;
+                $ruleRecord->rule_value = $rule['rule_value'];
+                $ruleRecord->is_enabled = $rule['is_enabled'] ? 1 : 0;
+                $ruleRecord->is_active = 1;
                 $ruleRecord->save();
 
                 $updatedCount++;
@@ -1310,14 +1228,14 @@ class AuthSettingController extends BaseController
     {
         AuthSetting::ensureDefaultSettings();
 
-        $setting = AuthSetting::where('AuthCode', AuthSetting::CODE_REGISTRATION)
-            ->where('IsActive', 1)
+        $setting = AuthSetting::where('auth_code', AuthSetting::CODE_REGISTRATION)
+            ->where('is_active', 1)
             ->first();
 
         return response()->json([
-            'authSettingId' => $setting?->AuthSettingId,
+            'authSettingId' => $setting?->id,
             'authCode' => AuthSetting::CODE_REGISTRATION,
-            'isEnabled' => (bool) ($setting?->IsEnabled ?? false),
+            'isEnabled' => (bool) ($setting?->is_enabled ?? false),
         ]);
     }
 
@@ -1329,16 +1247,13 @@ class AuthSettingController extends BaseController
 
         AuthSetting::ensureDefaultSettings();
 
-        $setting = AuthSetting::where('AuthCode', AuthSetting::CODE_REGISTRATION)->first();
+        $setting = AuthSetting::where('auth_code', AuthSetting::CODE_REGISTRATION)->first();
         if ($setting) {
             $setting->fill([
-                'IsEnabled' => $data['isEnabled'] ? 1 : 0,
-                'UpdatedOn' => Carbon::now(),
+                'is_enabled' => $data['isEnabled'] ? 1 : 0,
             ]);
             $setting->save();
         }
-
-        AuthSetting::clearCache();
 
         return response()->json([
             'result' => true,
@@ -1354,7 +1269,7 @@ class AuthSettingController extends BaseController
     {
         $search = trim((string) $request->query('search', ''));
 
-        $query = $this->getUserModelClass()::query()
+        $query = RbacSuite::userModel()::query()
             ->select(['id', 'name', 'email', 'mobile_number'])
             ->with(['devices' => function ($q) {
                 $q->orderByDesc('updated_at');
@@ -1370,7 +1285,7 @@ class AuthSettingController extends BaseController
 
         $users = $query->orderBy('name')->get();
 
-        $totalUsers = $this->getUserModelClass()::query()->count();
+        $totalUsers = RbacSuite::userModel()::query()->count();
         $configuredUsers = UserDevice::query()
             ->whereNotNull('device_mac')
             ->where('device_mac', '!=', '')
@@ -1446,7 +1361,7 @@ class AuthSettingController extends BaseController
         }
 
         $normalizedMac = $this->deviceAuthorizationService->normalizeMac($rawMac);
-        $user = $this->getUserModelClass()::findOrFail($validated['user_id']);
+        $user = RbacSuite::userModel()::findOrFail($validated['user_id']);
 
         // Check for duplicate MAC assignment to another user
         $cleanMacDigits = strtoupper((string) preg_replace('/[^0-9A-Fa-f]/', '', $normalizedMac));
@@ -1553,7 +1468,7 @@ class AuthSettingController extends BaseController
             'user_id.exists' => 'The selected user does not exist.',
         ]);
 
-        $user = $this->getUserModelClass()::findOrFail($validated['user_id']);
+        $user = RbacSuite::userModel()::findOrFail($validated['user_id']);
 
         $device = null;
         if (! empty($validated['device_id'])) {

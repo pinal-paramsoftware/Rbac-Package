@@ -1,4 +1,4 @@
-@extends(\Parth\LaravelRbacSuite\RbacSuite::getLayout())
+@extends(rbac_view_name('layouts.master'))
 
 @section('title', 'Create Role')
 

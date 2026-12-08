@@ -39,24 +39,6 @@ class RbacViewResolver
     }
 
     /**
-     * Resolve the active master layout view name.
-     *
-     * Resolution order:
-     * 1. Configured layout if it exists (e.g. 'layouts.master', 'layouts.app', 'rbac-suite::layouts.master')
-     * 2. Fallback bundled package layout 'rbac-suite::layouts.master'
-     */
-    public static function resolveLayout(): string
-    {
-        $configured = (string) config('rbac-suite.layout', 'rbac-suite::layouts.master');
-
-        if (! empty($configured) && ViewFacade::exists($configured)) {
-            return $configured;
-        }
-
-        return 'rbac-suite::layouts.master';
-    }
-
-    /**
      * Render the resolved view instance.
      *
      * @param  array<string, mixed>  $data

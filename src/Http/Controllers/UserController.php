@@ -15,21 +15,14 @@ use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use Parth\LaravelRbacSuite\Models\PasswordRule;
 use Parth\LaravelRbacSuite\Rules\ConfiguredPasswordRule;
+use Parth\LaravelRbacSuite\Models\Role;
 use Parth\LaravelRbacSuite\Traits\ResolvesEncryptedId;
-use Spatie\Permission\Models\Role;
 use Yajra\DataTables\Facades\DataTables;
+use Parth\LaravelRbacSuite\Facades\RbacSuite;
 
 class UserController extends BaseController
 {
     use ResolvesEncryptedId;
-
-    /**
-     * Get the configured user model class name.
-     */
-    protected function getUserClass(): string
-    {
-        return config('rbac-suite.user_model', 'App\\Models\\User');
-    }
 
     /**
      * Display a listing of the users (Web view & Yajra DataTable AJAX).
@@ -37,16 +30,18 @@ class UserController extends BaseController
     public function index(Request $request): View|JsonResponse
     {
         if ($request->ajax()) {
-            $userClass = $this->getUserClass();
+            $userClass = RbacSuite::userModel();
+            // deleted (soft-deleted) users are left out by the SoftDeletes scope
             $users = $userClass::with('roles')
-                ->select([
-                    'id',
-                    'name',
-                    'email',
-                    'mobile_number',
-                    'is_active',
-                    'created_at',
-                ]);
+                ->select(['id', 'name', 'email', 'mobile_number', 'is_active', 'created_at']);
+
+            // the logged-in user's rights are the same for every row: check them once here
+            $viewer = auth()->user();
+            $viewerIsAdmin = $viewer->isAdmin();
+            $canView = $viewer->can('user-view');
+            $canEdit = $viewer->can('user-edit');
+            $canChangePassword = $viewer->can('user-password-change');
+            $canDelete = $viewer->can('user-delete');
 
             return DataTables::of($users)
                 ->addIndexColumn()
@@ -60,15 +55,11 @@ class UserController extends BaseController
                         return '<span class="badge bg-info me-1">'.e($role).'</span>';
                     })->implode(' ');
                 })
-                ->addColumn('status', function ($user) {
-                    if (method_exists($user, 'trashed') && $user->trashed()) {
-                        return '<span class="badge bg-secondary">Deleted</span>';
-                    }
-
-                    $isAdmin = method_exists($user, 'isAdmin') ? $user->isAdmin() : false;
-                    $canEdit = (bool) auth()->user()?->can('user-edit');
+                ->addColumn('status', function ($user) use ($canEdit) {
+                    // roles are eager-loaded, so this needs no query
+                    $isAdmin = $user->isAdmin();
                     $isDisabled = $isAdmin || ! $canEdit;
-                    $isActive = (string) $user->is_active === '1';
+                    $isActive = (bool) $user->is_active;
 
                     $checkedAttr = $isActive ? 'checked' : '';
                     $disabledAttr = $isDisabled ? 'disabled' : '';
@@ -110,9 +101,9 @@ class UserController extends BaseController
                 })
                 ->filterColumn('status', function ($query, $keyword) {
                     if (stripos($keyword, 'act') !== false && stripos($keyword, 'inact') === false) {
-                        $query->where('is_active', '1');
+                        $query->where('is_active', true);
                     } elseif (stripos($keyword, 'inact') !== false) {
-                        $query->where('is_active', '0');
+                        $query->where('is_active', false);
                     }
                 })
                 ->editColumn('created_at', function ($user) {
@@ -121,12 +112,12 @@ class UserController extends BaseController
                 ->editColumn('mobile_number', function ($user) {
                     return $user->mobile_number ?: '-';
                 })
-                ->addColumn('action', function ($user) {
+                ->addColumn('action', function ($user) use ($viewerIsAdmin, $canView, $canEdit, $canChangePassword, $canDelete) {
                     $actions = '<div class="d-flex justify-content-center align-items-center gap-1">';
                     // URLs carry the encrypted ID, never the plain number
                     $encryptedId = Crypt::encrypt($user->id);
 
-                    if (auth()->user()?->can('user-view')) {
+                    if ($canView) {
                         $actions .= sprintf(
                             '<button type="button" class="btn btn-sm btn-info btn-view-user" data-id="%s" data-bs-toggle="tooltip" title="View User"><i class="uil uil-eye"></i></button>',
                             $encryptedId
@@ -134,9 +125,10 @@ class UserController extends BaseController
                     }
 
                     // Admin row: only Admin can see Edit and Change Password buttons
-                    $canTouchUser = ! $user->isAdmin() || auth()->user()->isAdmin();
+                    $isAdmin = $user->isAdmin();
+                    $canTouchUser = ! $isAdmin || $viewerIsAdmin;
 
-                    if (auth()->user()?->can('user-edit') && $canTouchUser) {
+                    if ($canEdit && $canTouchUser) {
                         $editUrl = route('master.user.edit', $encryptedId);
                         $actions .= sprintf(
                             '<a href="%s" class="btn btn-sm btn-warning" data-bs-toggle="tooltip" title="Edit User"><i class="uil uil-edit"></i></a>',
@@ -144,7 +136,7 @@ class UserController extends BaseController
                         );
                     }
 
-                    if (auth()->user()?->can('user-password-change') && $canTouchUser) {
+                    if ($canChangePassword && $canTouchUser) {
                         $actions .= sprintf(
                             '<button type="button" class="btn btn-sm btn-dark btn-change-password" data-id="%s" data-name="%s" data-email="%s" data-url="%s" data-bs-toggle="tooltip" title="Change Password"><i class="uil uil-key-skeleton"></i></button>',
                             $user->id,
@@ -154,9 +146,7 @@ class UserController extends BaseController
                         );
                     }
 
-                    $isAdmin = method_exists($user, 'isAdmin') ? $user->isAdmin() : false;
-
-                    if (auth()->user()?->can('user-delete') && ! $isAdmin) {
+                    if ($canDelete && ! $isAdmin) {
                         $deleteUrl = route('master.user.destroy', $encryptedId);
 
                         $actions .= sprintf(
@@ -183,9 +173,9 @@ class UserController extends BaseController
      */
     public function create(): View
     {
-        $userClass = $this->getUserClass();
+        $userClass = RbacSuite::userModel();
         $user = new $userClass;
-        $user->is_active = '1';
+        $user->is_active = true;
         $roles = Role::orderBy('name')->get();
 
         // Only Admin can see the Admin role in the dropdown
@@ -203,7 +193,7 @@ class UserController extends BaseController
      */
     public function store(Request $request): RedirectResponse|JsonResponse
     {
-        $userClass = $this->getUserClass();
+        $userClass = RbacSuite::userModel();
         $userTable = (new $userClass)->getTable();
 
         $request->validate([
@@ -218,18 +208,18 @@ class UserController extends BaseController
             'mobile_number' => [
                 'nullable',
                 'string',
-                'regex:/^(?:\+91)?[6-9]\d{9}$/',
+                'regex:'.config('rbac-suite.mobile_number_regex'),
             ],
             'password' => PasswordRule::getValidationRules(true),
             'role' => ['required', 'string', 'exists:roles,name'],
-            'is_active' => ['nullable', 'in:0,1'],
+            'is_active' => ['nullable', 'boolean'],
             'address' => ['nullable', 'string', 'max:500'],
         ], [
             'email.unique' => 'This email address is already registered.',
-            'mobile_number.regex' => 'Please enter a valid 10-digit mobile number.',
+            'mobile_number.regex' => 'Please enter a valid mobile number: 8 to 15 digits, with the country code (for example +14155552671).',
             'role.required' => 'Please select a role.',
             'role.exists' => 'The selected role is invalid.',
-            'is_active.in' => 'The active status must be Active or Inactive.',
+            'is_active.boolean' => 'The active status must be Active or Inactive.',
         ]);
 
         // Only Admin can make a new Admin user
@@ -245,7 +235,7 @@ class UserController extends BaseController
                 'email' => strtolower(trim((string) $request->input('email'))),
                 'mobile_number' => $request->filled('mobile_number') ? trim((string) $request->input('mobile_number')) : null,
                 'password' => Hash::make((string) $request->input('password')),
-                'is_active' => $request->filled('is_active') ? (string) $request->input('is_active') : '1',
+                'is_active' => $request->filled('is_active') ? $request->boolean('is_active') : true,
                 'address' => $request->filled('address') ? trim((string) $request->input('address')) : null,
             ]);
 
@@ -289,14 +279,9 @@ class UserController extends BaseController
     public function show(Request $request, string|int $id): JsonResponse|View
     {
         $userId = $this->resolveEncryptedId($id, 'user');
-        $userClass = $this->getUserClass();
+        $userClass = RbacSuite::userModel();
 
-        $query = $userClass::query();
-        if (method_exists($userClass, 'withTrashed')) {
-            $query->withTrashed();
-        }
-
-        $user = $query->with(['roles', 'creator', 'updater', 'passwordUpdater'])
+        $user = $userClass::with(['roles', 'creator', 'updater', 'passwordUpdater'])
             ->findOrFail($userId);
 
         if ($request->ajax() || $request->wantsJson()) {
@@ -309,8 +294,8 @@ class UserController extends BaseController
                     'mobile_number' => $user->mobile_number ?: '-',
                     'address' => $user->address ?: '-',
                     'roles' => $user->roles->pluck('name')->toArray(),
-                    'is_active' => (string) $user->is_active,
-                    'status' => (method_exists($user, 'trashed') && $user->trashed()) ? 'Deleted' : ((string) $user->is_active === '1' ? 'Active' : 'Inactive'),
+                    'is_active' => (bool) $user->is_active,
+                    'status' => $user->is_active ? 'Active' : 'Inactive',
                     'created_at' => $user->created_at ? $user->created_at->format('d M Y, h:i A') : '-',
                     'updated_at' => $user->updated_at ? $user->updated_at->format('d M Y, h:i A') : '-',
                     'created_by' => $user->creator ? $user->creator->name : '-',
@@ -336,7 +321,7 @@ class UserController extends BaseController
     public function edit(string|int $id): View
     {
         $userId = $this->resolveEncryptedId($id, 'user');
-        $userClass = $this->getUserClass();
+        $userClass = RbacSuite::userModel();
         $user = $userClass::with('roles')->findOrFail($userId);
         // Only Admin can change an Admin account
         if ($user->isAdmin() && ! auth()->user()->isAdmin()) {
@@ -362,7 +347,7 @@ class UserController extends BaseController
     public function update(Request $request, string|int $id): RedirectResponse|JsonResponse
     {
         $userId = $this->resolveEncryptedId($id, 'user');
-        $userClass = $this->getUserClass();
+        $userClass = RbacSuite::userModel();
         $user = $userClass::with('roles')->findOrFail($userId);
         // Only Admin can change an Admin account
         if ($user->isAdmin() && ! auth()->user()->isAdmin()) {
@@ -384,9 +369,9 @@ class UserController extends BaseController
             'mobile_number' => [
                 'nullable',
                 'string',
-                'regex:/^(?:\+91)?[6-9]\d{9}$/',
+                'regex:'.config('rbac-suite.mobile_number_regex'),
             ],
-            'is_active' => ['nullable', 'in:0,1'],
+            'is_active' => ['nullable', 'boolean'],
             'address' => ['nullable', 'string', 'max:500'],
         ];
 
@@ -411,10 +396,10 @@ class UserController extends BaseController
 
         $request->validate($rules, [
             'email.unique' => 'This email address is already registered.',
-            'mobile_number.regex' => 'Please enter a valid 10-digit mobile number.',
+            'mobile_number.regex' => 'Please enter a valid mobile number: 8 to 15 digits, with the country code (for example +14155552671).',
             'role.required' => 'Please select a role.',
             'role.exists' => 'The selected role is invalid.',
-            'is_active.in' => 'The active status must be Active or Inactive.',
+            'is_active.boolean' => 'The active status must be Active or Inactive.',
         ]);
 
         DB::beginTransaction();
@@ -426,7 +411,7 @@ class UserController extends BaseController
             $user->address = $request->filled('address') ? trim((string) $request->input('address')) : null;
 
             if (! $isTargetAdmin && $request->has('is_active')) {
-                $user->is_active = (string) $request->input('is_active');
+                $user->is_active = $request->boolean('is_active');
             }
 
             if ($request->filled('password')) {
@@ -477,7 +462,7 @@ class UserController extends BaseController
     public function destroy(Request $request, string|int $id): RedirectResponse|JsonResponse
     {
         $userId = $this->resolveEncryptedId($id, 'user');
-        $userClass = $this->getUserClass();
+        $userClass = RbacSuite::userModel();
         $user = $userClass::findOrFail($userId);
 
         if (auth()->check() && (int) auth()->id() === (int) $user->id) {
@@ -506,50 +491,12 @@ class UserController extends BaseController
     }
 
     /**
-     * Restore a soft-deleted user.
-     */
-    public function restore(Request $request, string|int $id): RedirectResponse|JsonResponse
-    {
-        $userId = $this->resolveEncryptedId($id, 'user');
-        $userClass = $this->getUserClass();
-
-        if (! method_exists($userClass, 'onlyTrashed')) {
-            abort(404, 'Restore not supported on this model.');
-        }
-
-        $user = $userClass::onlyTrashed()->findOrFail($userId);
-
-        // Check if an active user already has this email
-        if ($userClass::where('email', $user->email)->where('id', '!=', $user->id)->exists()) {
-            $msg = 'Cannot restore user: email address is already in use by an active user.';
-            if ($request->ajax() || $request->wantsJson()) {
-                return response()->json(['success' => false, 'message' => $msg], 422);
-            }
-
-            return redirect()->back()->with('error', $msg);
-        }
-
-        $user->restore();
-
-        if ($request->ajax() || $request->wantsJson()) {
-            return response()->json([
-                'success' => true,
-                'message' => 'User restored successfully.',
-            ]);
-        }
-
-        return redirect()
-            ->route('master.user.index')
-            ->with('success', 'User restored successfully.');
-    }
-
-    /**
      * Change a user's password (Administrator action via sidebar/offcanvas).
      */
     public function changePassword(Request $request, string|int $id): JsonResponse
     {
         $userId = $this->resolveEncryptedId($id, 'user');
-        $userClass = $this->getUserClass();
+        $userClass = RbacSuite::userModel();
         $user = $userClass::findOrFail($userId);
 
         // Only Admin can change an Admin's password
@@ -598,7 +545,7 @@ class UserController extends BaseController
     public function toggleStatus(Request $request, string|int $id): JsonResponse
     {
         $userId = $this->resolveEncryptedId($id, 'user');
-        $userClass = $this->getUserClass();
+        $userClass = RbacSuite::userModel();
         $user = $userClass::findOrFail($userId);
 
         if (! auth()->user()?->can('user-edit')) {
@@ -616,31 +563,23 @@ class UserController extends BaseController
             ], 403);
         }
 
-        // Normalize boolean/numeric inputs to string '0' or '1'
-        $request->merge([
-            'is_active' => match ($request->input('is_active')) {
-                true, 1, '1' => '1',
-                false, 0, '0' => '0',
-                default => $request->input('is_active'),
-            },
+        // 'boolean' accepts true/false, 1/0 and '1'/'0'
+        $request->validate([
+            'is_active' => ['required', 'boolean'],
         ]);
 
-        $validated = $request->validate([
-            'is_active' => ['required', 'in:0,1'],
-        ]);
-
-        $newStatus = (string) $validated['is_active'];
+        $newStatus = $request->boolean('is_active');
         $user->is_active = $newStatus;
         $user->updated_id = auth()->id();
         $user->save();
 
         return response()->json([
             'success' => true,
-            'message' => $newStatus === '1'
+            'message' => $newStatus
                 ? 'User "'.$user->name.'" activated successfully.'
                 : 'User "'.$user->name.'" deactivated successfully.',
             'is_active' => $newStatus,
-            'status_label' => $newStatus === '1' ? 'Active' : 'Inactive',
+            'status_label' => $newStatus ? 'Active' : 'Inactive',
             'user_id' => $user->id,
         ]);
     }

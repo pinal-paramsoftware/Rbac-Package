@@ -6,6 +6,7 @@ require_once __DIR__.'/../TestCase.php';
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Parth\LaravelRbacSuite\Database\Seeders\RolePermissionSeeder;
 use Parth\LaravelRbacSuite\Models\AuthSetting;
 use Parth\LaravelRbacSuite\Models\PasswordRule;
 use Parth\LaravelRbacSuite\Models\Role;
@@ -25,18 +26,20 @@ class AuthSettingsPersistenceTest extends TestCase
 
     public function test_default_settings_initialized_correctly(): void
     {
-        $this->assertTrue(AuthSetting::where('AuthCode', AuthSetting::CODE_CAPTCHA)->exists());
-        $this->assertTrue(AuthSetting::where('AuthCode', AuthSetting::CODE_EMAIL_OTP)->exists());
-        $this->assertTrue(AuthSetting::where('AuthCode', AuthSetting::CODE_MOBILE_OTP)->exists());
-        $this->assertTrue(AuthSetting::where('AuthCode', AuthSetting::CODE_WHATSAPP_OTP)->exists());
-        $this->assertTrue(AuthSetting::where('AuthCode', AuthSetting::CODE_TWO_FACTOR)->exists());
-        $this->assertTrue(AuthSetting::where('AuthCode', AuthSetting::CODE_MAC_FUNCTIONALITY)->exists());
-        $this->assertTrue(AuthSetting::where('AuthCode', AuthSetting::CODE_REGISTRATION)->exists());
+        $this->assertTrue(AuthSetting::where('auth_code', AuthSetting::CODE_CAPTCHA)->exists());
+        $this->assertTrue(AuthSetting::where('auth_code', AuthSetting::CODE_EMAIL_OTP)->exists());
+        $this->assertTrue(AuthSetting::where('auth_code', AuthSetting::CODE_MOBILE_OTP)->exists());
+        $this->assertTrue(AuthSetting::where('auth_code', AuthSetting::CODE_WHATSAPP_OTP)->exists());
+        $this->assertTrue(AuthSetting::where('auth_code', AuthSetting::CODE_TWO_FACTOR)->exists());
+        $this->assertTrue(AuthSetting::where('auth_code', AuthSetting::CODE_MAC_FUNCTIONALITY)->exists());
+        $this->assertTrue(AuthSetting::where('auth_code', AuthSetting::CODE_REGISTRATION)->exists());
     }
 
     public function test_admin_can_update_authentication_settings(): void
     {
-        $role = Role::firstOrCreate(['name' => 'Admin', 'guard_name' => 'web']);
+        // the settings routes need auth_setting-edit: seed the Admin role with every permission
+        $this->seed(RolePermissionSeeder::class);
+        $role = Role::where('name', 'Admin')->first();
 
         $userModel = config('rbac-suite.user_model', 'App\\Models\\User');
         $admin = $userModel::create([
@@ -50,12 +53,12 @@ class AuthSettingsPersistenceTest extends TestCase
             $admin->assignRole($role);
         }
 
-        $emailSetting = AuthSetting::where('AuthCode', AuthSetting::CODE_EMAIL_OTP)->first();
+        $emailSetting = AuthSetting::where('auth_code', AuthSetting::CODE_EMAIL_OTP)->first();
 
-        $response = $this->actingAs($admin)->postJson('/AuthPasswordSetting/UpdateAuthenticationSettings', [
+        $response = $this->actingAs($admin)->postJson(route('updateAuthenticationSettings'), [
             'settings' => [
                 [
-                    'authSettingId' => $emailSetting->AuthSettingId,
+                    'authSettingId' => $emailSetting->id,
                     'authCode' => AuthSetting::CODE_EMAIL_OTP,
                     'isEnabled' => true,
                     'otpattempt' => 4,
@@ -69,15 +72,17 @@ class AuthSettingsPersistenceTest extends TestCase
         $response->assertJson(['result' => true]);
 
         $emailSetting->refresh();
-        $this->assertTrue((bool) $emailSetting->IsEnabled);
-        $this->assertEquals(4, $emailSetting->OTPAttempt);
-        $this->assertEquals(3, $emailSetting->OTPResetTime);
-        $this->assertEquals(15, $emailSetting->OTPExpiryTime);
+        $this->assertTrue((bool) $emailSetting->is_enabled);
+        $this->assertEquals(4, $emailSetting->otp_attempt);
+        $this->assertEquals(3, $emailSetting->otp_reset_time);
+        $this->assertEquals(15, $emailSetting->otp_expiry_time);
     }
 
     public function test_admin_can_update_password_rules(): void
     {
-        $role = Role::firstOrCreate(['name' => 'Admin', 'guard_name' => 'web']);
+        // the settings routes need auth_setting-edit: seed the Admin role with every permission
+        $this->seed(RolePermissionSeeder::class);
+        $role = Role::where('name', 'Admin')->first();
 
         $userModel = config('rbac-suite.user_model', 'App\\Models\\User');
         $admin = $userModel::create([
@@ -91,12 +96,12 @@ class AuthSettingsPersistenceTest extends TestCase
             $admin->assignRole($role);
         }
 
-        $minRule = PasswordRule::where('RuleCode', PasswordRule::RULE_MIN_LENGTH)->first();
+        $minRule = PasswordRule::where('rule_code', PasswordRule::RULE_MIN_LENGTH)->first();
 
-        $response = $this->actingAs($admin)->postJson('/AuthPasswordSetting/UpdatePasswordRules', [
+        $response = $this->actingAs($admin)->postJson(route('updatePasswordRules'), [
             'rules' => [
                 [
-                    'ruleId' => $minRule->RuleId,
+                    'ruleId' => $minRule->id,
                     'ruleCode' => PasswordRule::RULE_MIN_LENGTH,
                     'isEnabled' => true,
                     'ruleValue' => 10,
@@ -108,7 +113,7 @@ class AuthSettingsPersistenceTest extends TestCase
         $response->assertJson(['result' => true]);
 
         $minRule->refresh();
-        $this->assertTrue((bool) $minRule->IsEnabled);
-        $this->assertEquals(10, $minRule->RuleValue);
+        $this->assertTrue((bool) $minRule->is_enabled);
+        $this->assertEquals(10, $minRule->rule_value);
     }
 }

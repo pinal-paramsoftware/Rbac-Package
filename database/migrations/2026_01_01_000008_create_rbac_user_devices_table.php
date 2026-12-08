@@ -4,6 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use Parth\LaravelRbacSuite\Support\SchemaTracker;
+use Parth\LaravelRbacSuite\Facades\RbacSuite;
 
 return new class extends Migration
 {
@@ -20,7 +21,7 @@ return new class extends Migration
      */
     protected function getUsersTable(): string
     {
-        $userModel = config('rbac-suite.user_model');
+        $userModel = RbacSuite::userModel();
         if ($userModel && class_exists($userModel)) {
             return (new $userModel)->getTable();
         }
@@ -39,12 +40,7 @@ return new class extends Migration
         if (! Schema::hasTable($tableName)) {
             Schema::create($tableName, function (Blueprint $table) use ($usersTable) {
                 $table->id();
-
-                if (Schema::hasTable($usersTable)) {
-                    $table->foreignId('user_id')->constrained($usersTable)->cascadeOnDelete();
-                } else {
-                    $table->unsignedBigInteger('user_id')->index();
-                }
+                $table->foreignId('user_id')->constrained($usersTable)->cascadeOnDelete();
 
                 $table->string('device_uuid', 64)->unique();
                 $table->string('device_name', 255)->default('Authorized Device');

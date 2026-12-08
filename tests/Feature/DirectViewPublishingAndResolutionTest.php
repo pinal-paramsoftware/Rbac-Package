@@ -54,17 +54,10 @@ class DirectViewPublishingAndResolutionTest extends TestCase
      */
     public function test_view_publish_tag_points_directly_to_resources_views(): void
     {
-        $viewPaths = RbacSuiteServiceProvider::pathsToPublish(RbacSuiteServiceProvider::class, 'rbac-suite-views');
-        $this->assertNotEmpty($viewPaths);
-        $this->assertContains(resource_path('views'), array_values($viewPaths));
-
-        // Core and All bundles also publish views directly into resources/views
-        $corePaths = RbacSuiteServiceProvider::pathsToPublish(RbacSuiteServiceProvider::class, 'rbac-suite');
-        $this->assertContains(resource_path('views'), array_values($corePaths));
-
-        $allPaths = RbacSuiteServiceProvider::pathsToPublish(RbacSuiteServiceProvider::class, 'rbac-suite-all');
-        $this->assertContains(resource_path('views'), array_values($allPaths));
-
+        // the single rbac-suite tag publishes the views straight into resources/views
+        $paths = RbacSuiteServiceProvider::pathsToPublish(RbacSuiteServiceProvider::class, 'rbac-suite');
+        $this->assertContains(resource_path('views'), array_values($paths));
+        $this->assertNotContains(resource_path('views/vendor/rbac-suite'), array_values($paths));
     }
 
     /**
@@ -147,8 +140,7 @@ class DirectViewPublishingAndResolutionTest extends TestCase
      */
     public function test_registration_renders_from_host_direct_view_when_published(): void
     {
-        AuthSetting::where('Code', AuthSetting::CODE_REGISTRATION)->update(['IsActive' => 1]);
-        AuthSetting::clearCache();
+        AuthSetting::where('auth_code', AuthSetting::CODE_REGISTRATION)->update(['is_enabled' => 1]);
 
         $customViewsDir = $this->tempDir.'/custom_views';
         File::makeDirectory($customViewsDir.'/auth', 0755, true);
@@ -207,7 +199,7 @@ class DirectViewPublishingAndResolutionTest extends TestCase
         $response->assertSee('CUSTOM HOST USER INDEX');
 
         // 5. Auth settings
-        $response = $this->get('/AuthPasswordSetting');
+        $response = $this->get('/auth-settings');
         $response->assertStatus(200);
         $response->assertSee('CUSTOM HOST AUTH SETTING');
     }
@@ -255,10 +247,8 @@ class DirectViewPublishingAndResolutionTest extends TestCase
         $resolvedDashboard = RbacViewResolver::resolve('nonexistent-view-name');
         $this->assertEquals('nonexistent-view-name', $resolvedDashboard);
 
-        // Layout fallback
-        Config::set('rbac-suite.layout', 'nonexistent.layout');
-        $layout = RbacViewResolver::resolveLayout();
-        $this->assertStringContainsString('layouts.master', $layout);
+        // Layout fallback: no host layout, so the bundled one is used
+        $this->assertEquals('rbac-suite::layouts.master', rbac_view_name('layouts.master'));
 
         // Standard views in absence of host overrides resolve to package namespace
         $cleanViews = ['dashboard', 'auth.login', 'auth.register', 'roles.index'];

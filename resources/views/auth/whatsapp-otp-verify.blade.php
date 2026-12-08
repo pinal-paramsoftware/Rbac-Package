@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <title>WhatsApp OTP Verify</title>
 
-    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@4.5.2/dist/css/bootstrap.min.css">
+    <link href="{{ rbac_asset('css/bootstrap.css') }}" rel="stylesheet">
 
     <style>
         body {

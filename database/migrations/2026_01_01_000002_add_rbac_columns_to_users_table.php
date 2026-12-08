@@ -4,6 +4,7 @@ use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
 use Parth\LaravelRbacSuite\Support\SchemaTracker;
+use Parth\LaravelRbacSuite\Facades\RbacSuite;
 
 return new class extends Migration
 {
@@ -12,7 +13,7 @@ return new class extends Migration
      */
     protected function getUsersTable(): string
     {
-        $userModel = config('rbac-suite.user_model');
+        $userModel = RbacSuite::userModel();
         if ($userModel && class_exists($userModel)) {
             return (new $userModel)->getTable();
         }
@@ -48,7 +49,7 @@ return new class extends Migration
             }
 
             if (! Schema::hasColumn($tableName, 'is_active')) {
-                $table->string('is_active', 1)->default('1');
+                $table->boolean('is_active')->default(true);
                 SchemaTracker::recordCreatedColumn($tableName, 'is_active');
             }
 
