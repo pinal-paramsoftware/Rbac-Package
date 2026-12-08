@@ -5,21 +5,14 @@ namespace Parth\LaravelRbacSuite\Tests\Feature;
 require_once __DIR__.'/../TestCase.php';
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\File;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\View;
 use Parth\LaravelRbacSuite\Database\Seeders\DefaultAdminUserSeeder;
 use Parth\LaravelRbacSuite\Database\Seeders\RbacSuiteDatabaseSeeder;
 use Parth\LaravelRbacSuite\Database\Seeders\RolePermissionSeeder;
-use Parth\LaravelRbacSuite\Http\Controllers\Auth\LoginController;
-use Parth\LaravelRbacSuite\Http\Controllers\DashboardController;
-use Parth\LaravelRbacSuite\Models\AuthSetting;
 use Parth\LaravelRbacSuite\Models\Role;
-use Parth\LaravelRbacSuite\RbacSuiteServiceProvider;
-use Parth\LaravelRbacSuite\Support\RbacControllerResolver;
-use Parth\LaravelRbacSuite\Support\RbacModelResolver;
-use Parth\LaravelRbacSuite\Support\RbacViewResolver;
 use Parth\LaravelRbacSuite\Tests\TestCase;
 
 class PublishingAndCustomizationTest extends TestCase
@@ -46,90 +39,120 @@ class PublishingAndCustomizationTest extends TestCase
     }
 
     /**
-     * Test 1: One publish tag, "rbac-suite", publishes everything (used by rbac:install).
+     * Test 1: rbac:install copies all code into the normal Laravel folders.
      */
-    public function test_single_rbac_suite_publish_tag_is_registered(): void
+    public function test_install_copies_all_code_into_the_project(): void
     {
-        $this->assertContains('rbac-suite', RbacSuiteServiceProvider::publishableGroups());
-        $this->assertNotEmpty(RbacSuiteServiceProvider::pathsToPublish(RbacSuiteServiceProvider::class, 'rbac-suite'));
-    }
+        $this->artisan('rbac:install')->assertSuccessful();
 
-    /**
-     * Test 2: Every source file mapped in the publish tag exists on disk.
-     */
-    public function test_all_published_source_files_exist_on_disk(): void
-    {
-        foreach (RbacSuiteServiceProvider::pathsToPublish(RbacSuiteServiceProvider::class, 'rbac-suite') as $source => $dest) {
-            $this->assertTrue(File::exists($source), "Source path [{$source}] must exist on disk.");
+        foreach ([
+            app_path('Http/Controllers/Rbac/Auth/LoginController.php'),
+            app_path('Http/Controllers/Rbac/DashboardController.php'),
+            app_path('Models/Role.php'),
+            app_path('Models/User.php'),
+            app_path('Models/AuthSetting.php'),
+            app_path('Support/RbacSuite.php'),
+            app_path('Traits/HasRbacUser.php'),
+            config_path('rbac-suite.php'),
+            config_path('auth-pipeline.php'),
+            database_path('seeders/RbacSuiteDatabaseSeeder.php'),
+            resource_path('views/layouts/master.blade.php'),
+            public_path('assets/css/app.css'),
+            base_path('routes/web.php'),
+        ] as $path) {
+            $this->assertFileExists($path);
         }
     }
 
     /**
-     * Test 3: Files are published to the normal Laravel locations.
+     * Test 2: The copied files never refer to the package, so it can be removed.
      */
-    public function test_published_destination_paths_follow_laravel_conventions(): void
+    public function test_installed_files_do_not_refer_to_the_package(): void
     {
-        $destinations = array_values(RbacSuiteServiceProvider::pathsToPublish(RbacSuiteServiceProvider::class, 'rbac-suite'));
+        $this->artisan('rbac:install')->assertSuccessful();
 
-        $this->assertContains(config_path('rbac-suite.php'), $destinations);
-        $this->assertContains(config_path('auth-pipeline.php'), $destinations);
-        $this->assertContains(base_path('routes/web.php'), $destinations);
-        $this->assertContains(resource_path('views'), $destinations);
-        $this->assertContains(public_path('vendor/rbac-suite'), $destinations);
-        $this->assertContains(database_path('migrations'), $destinations);
-        $this->assertContains(database_path('seeders'), $destinations);
+        $files = [base_path('routes/web.php')];
+        foreach ([app_path(), config_path(), database_path(), resource_path('views')] as $dir) {
+            foreach (File::allFiles($dir) as $file) {
+                $files[] = $file->getPathname();
+            }
+        }
+
+        foreach ($files as $path) {
+            $this->assertStringNotContainsString('Parth\\', File::get($path), "[{$path}] still refers to the package.");
+            $this->assertStringNotContainsString('rbac-suite::', File::get($path), "[{$path}] still uses a package view name.");
+        }
     }
 
     /**
-     * Test 4: RbacControllerResolver returns exactly the class in config('rbac-suite.controllers').
+     * Test 3: The copied classes have the project's namespaces and Spatie uses the copied models.
      */
-    public function test_controller_resolver_uses_configured_controllers(): void
+    public function test_installed_classes_use_project_namespaces(): void
     {
-        // 1. Without a config entry, the package controller runs
-        Config::set('rbac-suite.controllers', []);
-        $this->assertEquals(DashboardController::class, RbacControllerResolver::resolve(DashboardController::class));
+        $this->artisan('rbac:install')->assertSuccessful();
 
-        // 2. Short name resolution
-        $this->assertEquals(LoginController::class, RbacControllerResolver::resolve('LoginController'));
-
-        // 3. A config entry is used as-is (rbac:install points these at App\Http\Controllers\Rbac)
-        Config::set('rbac-suite.controllers.DashboardController', 'App\Http\Controllers\Rbac\DashboardController');
-        $this->assertEquals('App\Http\Controllers\Rbac\DashboardController', RbacControllerResolver::resolve(DashboardController::class));
-    }
-
-    /**
-     * Test 5: Verify RbacModelResolver resolves model overrides with fallbacks.
-     */
-    public function test_model_resolver_prioritizes_custom_models(): void
-    {
-        $roleModel = RbacModelResolver::resolve('role');
-        $this->assertEquals(Role::class, $roleModel);
-
-        $authSettingModel = RbacModelResolver::resolve('auth_setting');
-        $this->assertEquals(AuthSetting::class, $authSettingModel);
-    }
-
-    /**
-     * Test 6: Verify published direct host views take precedence over vendor fallback views.
-     */
-    public function test_published_views_take_precedence(): void
-    {
-        // Default vendor view resolves
-        $this->assertTrue(View::exists('rbac-suite::dashboard'));
-
-        // Direct host view in resources/views takes precedence
-        $customViewDir = $this->tempTestDir.'/views';
-        File::makeDirectory($customViewDir, 0755, true);
-        File::put(
-            $customViewDir.'/custom-test.blade.php',
-            '<h1>Published Host View Content</h1>'
+        $this->assertStringContainsString(
+            'namespace App\\Http\\Controllers\\Rbac\\Auth;',
+            File::get(app_path('Http/Controllers/Rbac/Auth/LoginController.php'))
+        );
+        $this->assertStringContainsString('namespace App\\Models;', File::get(app_path('Models/Role.php')));
+        $this->assertStringContainsString('use App\\Traits\\HasRbacUser;', File::get(app_path('Models/User.php')));
+        $this->assertStringContainsString(
+            'namespace Database\\Seeders;',
+            File::get(database_path('seeders/RbacSuiteDatabaseSeeder.php'))
+        );
+        $this->assertStringContainsString(
+            'App\\Http\\Controllers\\Rbac\\Auth\\LoginController',
+            File::get(base_path('routes/web.php'))
         );
 
+        $permissionConfig = File::get(config_path('permission.php'));
+        $this->assertStringContainsString('App\\Models\\Role', $permissionConfig);
+        $this->assertStringContainsString('App\\Models\\Permission', $permissionConfig);
+        $this->assertStringNotContainsString('Spatie\\Permission\\Models\\', $permissionConfig);
+    }
+
+    /**
+     * Test 4: rbac:install adds the packages the copied code uses to the project's composer.json.
+     */
+    public function test_install_requires_the_packages_the_code_uses(): void
+    {
+        $this->artisan('rbac:install')->assertSuccessful();
+
+        Process::assertRan(fn ($process) => in_array('require', (array) $process->command, true)
+            && in_array('spatie/laravel-permission:^6.0', (array) $process->command, true));
+    }
+
+    /**
+     * Test 5: A file you changed is kept when rbac:install runs again; --force replaces it.
+     */
+    public function test_install_keeps_existing_files_unless_forced(): void
+    {
+        $file = app_path('Http/Controllers/Rbac/DashboardController.php');
+        File::ensureDirectoryExists(dirname($file));
+        File::put($file, '<?php // MY DASHBOARD');
+
+        $this->artisan('rbac:install')->assertSuccessful();
+        $this->assertSame('<?php // MY DASHBOARD', File::get($file));
+
+        $this->artisan('rbac:install', ['--force' => true])->assertSuccessful();
+        $this->assertStringContainsString('class DashboardController', File::get($file));
+    }
+
+    /**
+     * Test 6: Views are plain project views: a view in resources/views is the one rendered.
+     */
+    public function test_project_views_are_rendered(): void
+    {
+        $this->assertTrue(View::exists('dashboard'));
+        $this->assertFalse(View::exists('rbac-suite::dashboard'));
+
+        $customViewDir = $this->tempTestDir.'/views';
+        File::makeDirectory($customViewDir, 0755, true);
+        File::put($customViewDir.'/custom-test.blade.php', '<h1>Project View Content</h1>');
+
         View::addLocation($customViewDir);
-        $this->assertTrue(View::exists('custom-test'));
-        $this->assertEquals('custom-test', RbacViewResolver::resolve('custom-test'));
-        $rendered = rbac_view('custom-test')->render();
-        $this->assertStringContainsString('Published Host View Content', $rendered);
+        $this->assertStringContainsString('Project View Content', view('custom-test')->render());
     }
 
     /**
@@ -203,16 +226,19 @@ class PublishingAndCustomizationTest extends TestCase
     }
 
     /**
-     * Test 10: Verify public asset URL resolution for both /vendor/rbac-suite and /vendor/rbac-suite/assets.
+     * Test 10: Every asset('assets/...') used in the views exists in resources/assets
+     * (rbac:install copies that folder to public/assets).
      */
-    public function test_rbac_asset_helper_resolves_clean_asset_urls(): void
+    public function test_every_asset_used_in_the_views_exists(): void
     {
-        $url1 = rbac_asset('css/bootstrap.css');
-        $this->assertNotEmpty($url1);
-        $this->assertStringContainsString('css/bootstrap.css', $url1);
+        $package = dirname(__DIR__, 2);
 
-        $url2 = rbac_asset('images/logo-dark.png');
-        $this->assertNotEmpty($url2);
-        $this->assertStringContainsString('images/logo-dark.png', $url2);
+        foreach (File::allFiles($package.'/resources/views') as $view) {
+            preg_match_all("/asset\('assets\/([^']+)'\)/", $view->getContents(), $matches);
+
+            foreach ($matches[1] as $asset) {
+                $this->assertFileExists($package.'/resources/assets/'.$asset, "[{$view->getFilename()}] uses a missing asset.");
+            }
+        }
     }
 }

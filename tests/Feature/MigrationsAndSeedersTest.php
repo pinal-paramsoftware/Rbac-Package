@@ -14,7 +14,6 @@ use Parth\LaravelRbacSuite\Models\AuthSetting;
 use Parth\LaravelRbacSuite\Models\PasswordRule;
 use Parth\LaravelRbacSuite\Models\Permission;
 use Parth\LaravelRbacSuite\Models\Role;
-use Parth\LaravelRbacSuite\Support\SchemaTracker;
 use Parth\LaravelRbacSuite\Tests\TestCase;
 
 class MigrationsAndSeedersTest extends TestCase
@@ -79,14 +78,10 @@ class MigrationsAndSeedersTest extends TestCase
 
     public function test_migrations_rollback_safely(): void
     {
-        // Explicitly track tables as package-owned in SchemaTracker to verify package rollback
-        SchemaTracker::recordCreatedTable('authentication_settings');
-        SchemaTracker::recordCreatedTable('password_rules');
-
         $authSettingsMigration = require dirname(__DIR__, 2).'/database/migrations/2026_01_01_000003_create_rbac_authentication_settings_table.php';
         $passwordRulesMigration = require dirname(__DIR__, 2).'/database/migrations/2026_01_01_000004_create_rbac_password_rules_table.php';
 
-        // Down should cleanly drop the package-owned tables
+        // Down drops the tables
         $authSettingsMigration->down();
         $this->assertFalse(Schema::hasTable('authentication_settings'));
 

@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Parth\LaravelRbacSuite\Models\Permission;
 use Parth\LaravelRbacSuite\Models\Role;
-use Parth\LaravelRbacSuite\Facades\RbacSuite;
+use Parth\LaravelRbacSuite\Support\RbacSuite;
 use Spatie\Permission\PermissionRegistrar;
 
 class DefaultAdminUserSeeder extends Seeder
@@ -166,12 +166,6 @@ class DefaultAdminUserSeeder extends Seeder
     {
         /** @var class-string<Model> $userClass */
         $userClass = RbacSuite::userModel();
-
-        if (! class_exists($userClass)) {
-            if (class_exists('Parth\\LaravelRbacSuite\\Tests\\Fixtures\\User')) {
-                $userClass = 'Parth\\LaravelRbacSuite\\Tests\\Fixtures\\User';
-            }
-        }
 
         return $userClass;
     }

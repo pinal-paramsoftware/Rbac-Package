@@ -7,7 +7,6 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Parth\LaravelRbacSuite\Models\AuthSetting;
 use Parth\LaravelRbacSuite\Models\UserDevice;
-use Parth\LaravelRbacSuite\Support\RbacModelResolver;
 
 class DeviceAuthorizationService
 {
@@ -18,7 +17,7 @@ class DeviceAuthorizationService
      */
     public function isRestrictionEnabled(): bool
     {
-        return RbacModelResolver::resolve('auth_setting')::query()
+        return AuthSetting::query()
             ->where('auth_code', AuthSetting::CODE_MAC_FUNCTIONALITY)
             ->where('is_enabled', 1)
             ->where('is_active', 1)
@@ -52,7 +51,7 @@ class DeviceAuthorizationService
             ];
         }
 
-        $device = RbacModelResolver::resolve('user_device')::query()
+        $device = UserDevice::query()
             ->where('user_id', $user->getKey())
             ->where('device_uuid', $deviceId)
             ->first();
@@ -106,7 +105,7 @@ class DeviceAuthorizationService
         $plainToken = Str::random(64);
         $deviceUuid = (string) Str::uuid();
 
-        $device = RbacModelResolver::resolve('user_device')::query()->create([
+        $device = UserDevice::query()->create([
             'user_id' => $user->getKey(),
             'device_uuid' => $deviceUuid,
             'device_name' => $deviceName,
@@ -127,7 +126,7 @@ class DeviceAuthorizationService
      */
     public function revokeDevice(int $deviceId, ?int $userId = null): bool
     {
-        $query = RbacModelResolver::resolve('user_device')::query()->where('id', $deviceId);
+        $query = UserDevice::query()->where('id', $deviceId);
         if ($userId !== null) {
             $query->where('user_id', $userId);
         }
@@ -140,7 +139,7 @@ class DeviceAuthorizationService
      */
     public function authorizeDevice(int $deviceId, ?int $userId = null): bool
     {
-        $query = RbacModelResolver::resolve('user_device')::query()->where('id', $deviceId);
+        $query = UserDevice::query()->where('id', $deviceId);
         if ($userId !== null) {
             $query->where('user_id', $userId);
         }

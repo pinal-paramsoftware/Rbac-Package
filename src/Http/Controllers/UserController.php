@@ -18,7 +18,7 @@ use Parth\LaravelRbacSuite\Rules\ConfiguredPasswordRule;
 use Parth\LaravelRbacSuite\Models\Role;
 use Parth\LaravelRbacSuite\Traits\ResolvesEncryptedId;
 use Yajra\DataTables\Facades\DataTables;
-use Parth\LaravelRbacSuite\Facades\RbacSuite;
+use Parth\LaravelRbacSuite\Support\RbacSuite;
 
 class UserController extends BaseController
 {
@@ -165,7 +165,7 @@ class UserController extends BaseController
                 ->make(true);
         }
 
-        return rbac_view('master.user.index');
+        return view('master.user.index');
     }
 
     /**
@@ -185,7 +185,7 @@ class UserController extends BaseController
         $isEdit = false;
         $selectedRole = '';
 
-        return rbac_view('master.user.create', compact('user', 'roles', 'isEdit', 'selectedRole'));
+        return view('master.user.create', compact('user', 'roles', 'isEdit', 'selectedRole'));
     }
 
     /**
@@ -306,7 +306,7 @@ class UserController extends BaseController
             ]);
         }
 
-        return rbac_view('master.user.create', [
+        return view('master.user.create', [
             'user' => $user,
             'roles' => Role::orderBy('name')->get(),
             'isEdit' => true,
@@ -338,7 +338,7 @@ class UserController extends BaseController
         $isEdit = true;
         $selectedRole = $user->roles->first()?->name ?? '';
 
-        return rbac_view('master.user.create', compact('user', 'roles', 'isEdit', 'selectedRole'));
+        return view('master.user.create', compact('user', 'roles', 'isEdit', 'selectedRole'));
     }
 
     /**

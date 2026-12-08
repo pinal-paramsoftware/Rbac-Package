@@ -6,9 +6,10 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
-use Parth\LaravelRbacSuite\Support\RbacModelResolver;
+use Parth\LaravelRbacSuite\Models\UserDevice;
+use Parth\LaravelRbacSuite\Models\UserTwoFactor;
+use Parth\LaravelRbacSuite\Support\RbacSuite;
 use Spatie\Permission\Traits\HasRoles;
-use Parth\LaravelRbacSuite\Facades\RbacSuite;
 
 trait HasRbacUser
 {
@@ -94,7 +95,7 @@ trait HasRbacUser
      */
     public function twoFactor(): HasOne
     {
-        return $this->hasOne(RbacModelResolver::resolve('user_two_factor'), 'user_id');
+        return $this->hasOne(UserTwoFactor::class, 'user_id');
     }
 
     /**
@@ -102,7 +103,7 @@ trait HasRbacUser
      */
     public function devices(): HasMany
     {
-        return $this->hasMany(RbacModelResolver::resolve('user_device'), 'user_id');
+        return $this->hasMany(UserDevice::class, 'user_id');
     }
 
     /**

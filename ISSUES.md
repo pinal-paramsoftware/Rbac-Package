@@ -771,6 +771,46 @@ The `try/catch` in `saved()` remains, so a table that isn't migrated yet still g
 
 On the old code all 5 fail (one `resolve()` took 12 queries). The repo suite still passes (75 tests, Laravel 13), and RABC-laravel was not changed.
 
+### #40: The installed project still depended on the package (🔴)
+
+**Problem:**
+- `rbac:install` copied the controllers and models into `app/`, but the copies still used package code: `use Parth\LaravelRbacSuite\Support\...`, `Services\...`, `Traits\HasRbacUser`, the `RbacSuite` facade, and `RbacModelResolver` / `RbacControllerResolver` to find classes.
+- The views called helpers from the package's `src/helpers.php` (`rbac_view_name()`, `rbac_asset()`), with a fallback to the `rbac-suite::` view namespace, and the assets were in `public/vendor/rbac-suite`.
+- Spatie used the package `Role` / `Permission`, and migrations recorded their changes in the package's `SchemaTracker` table.
+- So the project was never really "its own": `composer remove pinal-paramsoftware/laravel-rbac-suite` broke every page. The goal was the Laravel Breeze way: install copies the code once, then the package can go.
+
+**What changed:**
+
+| File | Before | After |
+|---|---|---|
+| `src/Console/Commands/InstallCommand.php` | Published with the `rbac-suite` tag; controllers/models copied with config entries pointing at them | Copies every folder itself and rewrites the namespaces: `Http\Controllers` → `App\Http\Controllers\Rbac`, `Models` / `Contracts` / `Rules` / `Services` / `Support` / `Traits` → `App\...`, seeders → `Database\Seeders`. Fails if any `Parth\LaravelRbacSuite` is left. Copies views to `resources/views`, assets to `public/assets`, `routes/web.php`, config, migrations. Publishes Spatie's config and points it at `App\Models\Role` / `Permission`. Runs `composer require` for the packages the code uses. Ends with "you can remove the package". |
+| `stubs/User.php` (new) + `copyUserModel()` in `InstallCommand` | You had to open `app/Models/User.php` and add the trait yourself; install only printed a reminder | Install replaces Laravel's default `User.php` with one using `App\Traits\HasRbacUser` and the extra fields (`mobile_number`, `address`, `is_active`). If it already uses `HasRbacUser` it is kept, unless `--force` |
+| `src/RbacSuiteServiceProvider.php` | Merged config, loaded views/migrations, publish tag, Blade directive, middleware aliases, facade binding, Spatie model setup | Only registers `rbac:install` |
+| `src/RbacSuite.php` + `src/Facades/RbacSuite.php` | Facade + service class with `controller()`, `model()`, `view()`, `VERSION` | `src/Support/RbacSuite.php`, a plain class with static methods (`userModel`, `guard`, `dashboardUrl`, `otpGateway`, `adminRoleName`, `isAdmin`); copied to `App\Support\RbacSuite` |
+| `src/helpers.php`, `src/Support/RbacAsset.php`, `RbacViewResolver.php`, `RbacControllerResolver.php`, `RbacModelResolver.php`, `SchemaTracker.php`, `stubs/seeders/*` | Package-only helpers and resolvers | Deleted |
+| Controllers, services, rules, support classes, `HasRbacUser` | `rbac_view(...)`, `RbacModelResolver::resolve('user_device')`, ... | `view(...)`, `UserDevice::query()`, ... : the classes are used directly |
+| Views | `@extends(rbac_view_name('layouts.master'))`, `rbac_asset('css/app.css')` | `@extends('layouts.master')`, `asset('assets/css/app.css')` |
+| `config/rbac-suite.php` | `controllers`, `models`, `assets_prefix`, `load_migrations` | Removed; logos are `/assets/images/...` |
+| 8 migrations | `down()` asked `SchemaTracker` what to drop | `down()` drops its own tables / columns |
+| `composer.json` | `autoload.files: src/helpers.php`, `RbacSuite` alias | Both removed |
+| `tests/` | Tests for publish tags, resolvers, helpers, `SchemaTracker` | Rewritten as install tests: all files copied, no `Parth\` left in any of them, `App\` namespaces, `config/permission.php` uses `App\Models`, `composer require` ran, existing files kept unless `--force`, every `asset('assets/...')` exists |
+
+The test run caught one more bug: new Spatie versions write `use Spatie\Permission\Models\Role;` + `Role::class` in `config/permission.php`, so replacing only `Spatie\...\Role::class` did nothing. Install now replaces the class name, which covers both forms.
+
+**Checked (1):** scratchpad `ProjectNativeInstallTest` (fresh Testbench app with Laravel's default `User` model):
+- `rbac:install` succeeds; none of the 111 installed files contains `Parth\`.
+- All 38 copied `App\...` classes load.
+- `login` is handled by `App\Http\Controllers\Rbac\Auth\LoginController`; `/` redirects to `/login`; the seeded admin logs in and has `App\Models\Role` "Admin".
+- `/dashboard`, `/roles`, `/permissions`, `/auth-settings`, `/master/user` all return 200.
+- Those requests loaded **0** package classes: the project runs on its own code.
+
+**Checked (2):** a real new Laravel 13 project (`laravel new`, SQLite), package added from a local path repository:
+- `php artisan rbac:install` ran a real `composer require`: Spatie, laravel/ui, Yajra, google2fa, bacon-qr-code are in the project's `composer.json`.
+- `app/Models/User.php` now uses `HasRbacUser`; no `Parth\` in any installed file; running install again changed nothing.
+- `composer remove pinal-paramsoftware/laravel-rbac-suite`: the package is gone from `vendor/`, `route:list` still shows 73 routes.
+- In the browser flow: `/` → `/login` (200, CSS 200, captcha image) → admin login → `/dashboard`, `/roles`, `/roles/create`, `/permissions`, `/master/user`, `/auth-settings` all 200. The users list (Yajra AJAX) returns JSON; creating a user saves mobile, address, active and the `Admin` role (`App\Models\Role`).
+
+The repo suite passes (70 tests, 856 assertions, Laravel 13). Only the package was changed.
 ---
 
 ## Testing in a fresh Laravel project
@@ -851,3 +891,4 @@ Found by running the RABC-laravel test suite against the package code (branch `v
 | 37 | 🟠 | ✅ | **Redirect after register, password reset, confirm or verify points to a route that doesn't exist.** The Register, ResetPassword, ConfirmPassword and Verification controllers use `config('rbac-suite.routes.home', 'home')`, but the config has no `routes.home` key and the package's route is named `dashboard`. They all fall back to `/`, which costs an extra redirect, and setting the home page isn't documented. | Register a user: redirected to `/` instead of `/dashboard`. |
 | 38 | 🟡 | ✅ | The SMS and WhatsApp gateways are resolved with `app(ConcreteClass::class)`, with no interface or config key. A project can only swap the provider by binding over the package's class, and that isn't documented. | `LoginController.php:1660`, `:1684` |
 | 39 | 🟡 | ✅ | `EmailOtpSmtpSettings::resolve()` runs `Schema::hasTable` plus 5 `Schema::hasColumn` calls on every call (each login and each settings page) to support old column names. | `src/Support/EmailOtpSmtpSettings.php:36-53` |
+| 40 | 🔴 | ✅ | **The installed project still depends on the package.** `rbac:install` copied the controllers and models, but they extended and imported `Parth\LaravelRbacSuite\...` classes (services, support classes, traits, the `RbacSuite` facade), the views called `rbac_view_name()` / `rbac_asset()` from `src/helpers.php`, the assets were under `public/vendor/rbac-suite`, and Spatie used the package `Role`/`Permission`. `composer remove` breaks the app. | Install, then search `app/`, `routes/` and `resources/views/` for `Parth\`: many hits. `composer remove` the package: every page fails with "Class not found" or "Call to undefined function rbac_asset()". |

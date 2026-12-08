@@ -28,14 +28,14 @@ class CaptchaSettings
         ];
 
         try {
-            $tableName = (new (RbacModelResolver::resolve('auth_provider_setting')))->getTable();
+            $tableName = (new AuthProviderSetting)->getTable();
             if (! Schema::hasTable($tableName)) {
                 return array_merge($settings, [
                     'has_secret' => $settings['secret'] !== '',
                 ]);
             }
 
-            $providerSettings = RbacModelResolver::resolve('auth_provider_setting')::query()
+            $providerSettings = AuthProviderSetting::query()
                 ->where('provider_code', AuthProviderSetting::PROVIDER_CAPTCHA)
                 ->first();
 

@@ -5,7 +5,7 @@ namespace Parth\LaravelRbacSuite\Http\Controllers;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Parth\LaravelRbacSuite\Facades\RbacSuite;
+use Parth\LaravelRbacSuite\Support\RbacSuite;
 
 class RootRedirectController extends BaseController
 {

@@ -63,7 +63,7 @@ class EmailOtpSmtpSettings
     protected static function saved(): ?Model
     {
         try {
-            return RbacModelResolver::resolve('auth_provider_setting')::query()
+            return AuthProviderSetting::query()
                 ->where('provider_code', AuthProviderSetting::PROVIDER_SMTP)
                 ->first();
         } catch (\Throwable) {

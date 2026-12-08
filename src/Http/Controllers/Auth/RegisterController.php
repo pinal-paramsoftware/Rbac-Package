@@ -20,7 +20,7 @@ use Parth\LaravelRbacSuite\Http\Controllers\BaseController;
 use Parth\LaravelRbacSuite\Models\AuthSetting;
 use Parth\LaravelRbacSuite\Models\PasswordRule;
 use Parth\LaravelRbacSuite\Models\Role;
-use Parth\LaravelRbacSuite\Facades\RbacSuite;
+use Parth\LaravelRbacSuite\Support\RbacSuite;
 
 class RegisterController extends BaseController
 {
@@ -66,7 +66,7 @@ class RegisterController extends BaseController
             return redirect()->route('login')->with('error', 'Registration is currently disabled.');
         }
 
-        return rbac_view('auth.register');
+        return view('auth.register');
     }
 
     /**

@@ -20,9 +20,8 @@ use Parth\LaravelRbacSuite\Http\Controllers\UserController;
 |--------------------------------------------------------------------------
 |
 | php artisan rbac:install puts this file in your routes/web.php. Laravel loads it
-| like any web.php (with the 'web' middleware); the package loads no routes itself.
-| The package controller classes below are bound to the classes in
-| config('rbac-suite.controllers'), your copies under App\Http\Controllers\Rbac.
+| like any web.php (with the 'web' middleware). The controllers are your own
+| copies in app/Http/Controllers/Rbac.
 |
 */
 

@@ -4,7 +4,7 @@ namespace Parth\LaravelRbacSuite\Http\Controllers\Auth;
 
 use Illuminate\Foundation\Auth\ConfirmsPasswords;
 use Illuminate\View\View;
-use Parth\LaravelRbacSuite\Facades\RbacSuite;
+use Parth\LaravelRbacSuite\Support\RbacSuite;
 use Parth\LaravelRbacSuite\Http\Controllers\BaseController;
 
 class ConfirmPasswordController extends BaseController
@@ -36,6 +36,6 @@ class ConfirmPasswordController extends BaseController
      */
     public function showConfirmForm()
     {
-        return rbac_view('auth.passwords.confirm');
+        return view('auth.passwords.confirm');
     }
 }

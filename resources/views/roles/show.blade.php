@@ -1,9 +1,9 @@
-@extends(rbac_view_name('layouts.master'))
+@extends('layouts.master')
 
 @section('title', 'Role Details')
 
 @section('content')
-@component(rbac_view_name('common-components.breadcrumb'))
+@component('common-components.breadcrumb')
     @slot('pagetitle') Masters @endslot
     @slot('title') Role Details @endslot
 @endcomponent

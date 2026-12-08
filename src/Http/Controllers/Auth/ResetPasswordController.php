@@ -6,7 +6,7 @@ use Illuminate\Contracts\View\Factory;
 use Illuminate\Foundation\Auth\ResetsPasswords;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
-use Parth\LaravelRbacSuite\Facades\RbacSuite;
+use Parth\LaravelRbacSuite\Support\RbacSuite;
 use Parth\LaravelRbacSuite\Http\Controllers\BaseController;
 use Parth\LaravelRbacSuite\Models\PasswordRule;
 
@@ -30,7 +30,7 @@ class ResetPasswordController extends BaseController
      */
     public function showResetForm(Request $request, $token = null)
     {
-        return rbac_view('auth.passwords.reset')->with(
+        return view('auth.passwords.reset')->with(
             ['token' => $token, 'email' => $request->email]
         );
     }

@@ -1,4 +1,4 @@
-@extends(rbac_view_name('layouts.master'))
+@extends('layouts.master')
 
 @section('title') Dashboard @endsection
 

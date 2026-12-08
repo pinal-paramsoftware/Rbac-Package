@@ -2,8 +2,8 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 
 <head>
-    @include(rbac_view_name('layouts.title-meta'))
-    @include(rbac_view_name('layouts.head'))
+    @include('layouts.title-meta')
+    @include('layouts.head')
 </head>
 
 @section('body')
@@ -11,7 +11,7 @@
     <body class="authentication-bg">
     @show
     @yield('content')
-    @include(rbac_view_name('layouts.vendor-scripts'))
+    @include('layouts.vendor-scripts')
 </body>
 
 </html>

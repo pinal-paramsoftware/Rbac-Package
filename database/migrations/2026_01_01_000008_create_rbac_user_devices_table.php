@@ -3,8 +3,7 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
-use Parth\LaravelRbacSuite\Support\SchemaTracker;
-use Parth\LaravelRbacSuite\Facades\RbacSuite;
+use Parth\LaravelRbacSuite\Support\RbacSuite;
 
 return new class extends Migration
 {
@@ -50,23 +49,16 @@ return new class extends Migration
                 $table->timestamp('last_authenticated_at')->nullable();
                 $table->timestamps();
             });
-
-            SchemaTracker::recordCreatedTable($tableName);
         }
     }
 
     /**
-     * Reverse the migrations safely.
+     * Reverse the migrations.
      */
     public function down(): void
     {
         $tableName = $this->getTableName();
 
-        if (SchemaTracker::wasCreatedByPackage('table', $tableName)) {
-            Schema::dropIfExists($tableName);
-            SchemaTracker::forgetTrackedItem('table', $tableName);
-        }
-
-        SchemaTracker::dropManifestIfEmpty();
+        Schema::dropIfExists($tableName);
     }
 };

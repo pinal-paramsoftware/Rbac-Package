@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <title>Mobile OTP Verify</title>
 
-    <link href="{{ rbac_asset('css/bootstrap.css') }}" rel="stylesheet">
+    <link href="{{ asset('assets/css/bootstrap.css') }}" rel="stylesheet">
 
     <style>
         body {

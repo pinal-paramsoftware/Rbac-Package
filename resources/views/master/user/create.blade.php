@@ -1,4 +1,4 @@
-@extends(rbac_view_name('layouts.master'))
+@extends('layouts.master')
 
 @php
     $isEditMode = (isset($isEdit) && $isEdit) || (isset($user) && $user->exists);
@@ -9,7 +9,7 @@
 @section('title', $isEditMode ? 'Edit User' : 'Create User')
 
 @section('content')
-    @component(rbac_view_name('common-components.breadcrumb'))
+    @component('common-components.breadcrumb')
         @slot('pagetitle')
             User Master
         @endslot

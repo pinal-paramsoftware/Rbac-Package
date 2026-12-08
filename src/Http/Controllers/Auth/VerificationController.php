@@ -6,7 +6,7 @@ use Illuminate\Foundation\Auth\VerifiesEmails;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
-use Parth\LaravelRbacSuite\Facades\RbacSuite;
+use Parth\LaravelRbacSuite\Support\RbacSuite;
 use Parth\LaravelRbacSuite\Http\Controllers\BaseController;
 
 class VerificationController extends BaseController
@@ -44,6 +44,6 @@ class VerificationController extends BaseController
             return redirect($this->redirectPath());
         }
 
-        return rbac_view('auth.verify');
+        return view('auth.verify');
     }
 }

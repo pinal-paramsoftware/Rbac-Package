@@ -11,19 +11,19 @@
     <div class="navbar-brand-box">
         <a href="{{ url('/') }}" class="logo logo-dark">
             <span class="logo-sm">
-                <img src="{{ rbac_asset('images/logo-sm.png') }}" alt="" height="22">
+                <img src="{{ asset('assets/images/logo-sm.png') }}" alt="" height="22">
             </span>
             <span class="logo-lg">
-                <img src="{{ rbac_asset('images/logo-dark.png') }}" alt="" height="20">
+                <img src="{{ asset('assets/images/logo-dark.png') }}" alt="" height="20">
             </span>
         </a>
 
         <a href="{{ url('/') }}" class="logo logo-light">
             <span class="logo-sm">
-                <img src="{{ rbac_asset('images/logo-sm.png') }}" alt="" height="22">
+                <img src="{{ asset('assets/images/logo-sm.png') }}" alt="" height="22">
             </span>
             <span class="logo-lg">
-                <img src="{{ rbac_asset('images/logo-light.png') }}" alt="" height="20">
+                <img src="{{ asset('assets/images/logo-light.png') }}" alt="" height="20">
             </span>
         </a>
     </div>

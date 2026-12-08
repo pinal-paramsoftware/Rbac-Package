@@ -5,14 +5,9 @@ namespace Parth\LaravelRbacSuite\Tests\Feature;
 require_once __DIR__.'/../TestCase.php';
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Blade;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Schema;
 use Parth\LaravelRbacSuite\Database\Seeders\RbacSuiteDatabaseSeeder;
 use Parth\LaravelRbacSuite\Models\Role;
-use Parth\LaravelRbacSuite\RbacSuiteServiceProvider;
-use Parth\LaravelRbacSuite\Support\RbacAsset;
-use Parth\LaravelRbacSuite\Support\SchemaTracker;
 use Parth\LaravelRbacSuite\Tests\TestCase;
 
 class AdminPanelUiTest extends TestCase
@@ -40,13 +35,12 @@ class AdminPanelUiTest extends TestCase
 
     public function test_published_host_layout_replaces_bundled_layout(): void
     {
-        // Views extend rbac_view_name('layouts.master'): a layout in the host's
-        // resources/views (where rbac:install publishes it) is used first.
+        // Views extend 'layouts.master': the layout in the project's resources/views
+        // (where rbac:install copies it) is the one used.
         $hostLayout = resource_path('views/layouts/master.blade.php');
         @mkdir(dirname($hostLayout), 0755, true);
         copy(dirname(__DIR__).'/fixtures/custom-layout.blade.php', $hostLayout);
 
-        $this->assertEquals('layouts.master', rbac_view_name('layouts.master'));
 
         $adminUser = $this->createAdminUser();
         $response = $this->actingAs($adminUser)->get(route('roles.index'));
@@ -60,7 +54,6 @@ class AdminPanelUiTest extends TestCase
     public function test_bundled_layout_is_used_when_host_has_no_layout(): void
     {
         $this->assertFileDoesNotExist(resource_path('views/layouts/master.blade.php'));
-        $this->assertEquals('rbac-suite::layouts.master', rbac_view_name('layouts.master'));
 
         $adminUser = $this->createAdminUser();
         $response = $this->actingAs($adminUser)->get(route('roles.index'));
@@ -68,16 +61,6 @@ class AdminPanelUiTest extends TestCase
         $response->assertStatus(200);
         $response->assertSee('layout-wrapper', false);
         $response->assertSee('Roles List');
-    }
-
-    public function test_rbac_asset_helper_and_blade_directive(): void
-    {
-        $url = RbacAsset::url('css/bootstrap.css');
-        $this->assertNotEmpty($url);
-        $this->assertStringContainsString('css/bootstrap.css', $url);
-
-        $rendered = Blade::render("@rbacAsset('css/icons.css')");
-        $this->assertStringContainsString('css/icons.css', $rendered);
     }
 
     public function test_sidebar_navigation_is_strictly_permission_aware(): void
@@ -121,78 +104,6 @@ class AdminPanelUiTest extends TestCase
         $createResponse->assertStatus(200);
         $createResponse->assertSee('mm-active', false);
         $createResponse->assertSee('Create Role');
-    }
-
-    public function test_publishable_assets_are_registered_properly(): void
-    {
-        $pathsToPublish = RbacSuiteServiceProvider::pathsToPublish();
-
-        $this->assertNotEmpty($pathsToPublish);
-        $this->assertArrayHasKey('rbac-suite', RbacSuiteServiceProvider::$publishGroups);
-
-        // assets are published with everything else to public/vendor/rbac-suite
-        $this->assertContains(public_path('vendor/rbac-suite'), RbacSuiteServiceProvider::$publishGroups['rbac-suite']);
-    }
-
-    public function test_critical_migration_rollback_audit_preserves_preexisting_host_tables_and_columns(): void
-    {
-        // Simulate a pre-existing host table that was NOT created by the package
-        SchemaTracker::ensureManifestTable();
-
-        // 1. Manually create a mock pre-existing table 'host_existing_table'
-        Schema::create('host_existing_table', function ($table) {
-            $table->id();
-            $table->string('data');
-        });
-
-        // Verify it was NOT recorded in manifest
-        $this->assertFalse(SchemaTracker::wasCreatedByPackage('table', 'host_existing_table'));
-
-        // 2. Call rollback logic on permissions migration
-        $permissionsMigration = require dirname(__DIR__, 2).'/database/migrations/2026_01_01_000001_create_rbac_permissions_tables.php';
-
-        // Fake 'host_existing_table' as table in permission config
-        config(['permission.table_names.permissions' => 'host_existing_table']);
-
-        // Running down() must NOT drop 'host_existing_table' because wasCreatedByPackage is false!
-        $permissionsMigration->down();
-
-        $this->assertTrue(
-            Schema::hasTable('host_existing_table'),
-            'Pre-existing table MUST NOT be dropped during package rollback!'
-        );
-
-        // Clean up test table
-        Schema::dropIfExists('host_existing_table');
-
-        // 3. Test pre-existing user column safety
-        $usersTable = config('rbac-suite.tables.users', 'users');
-        $this->assertTrue(Schema::hasTable($usersTable));
-
-        // Add a custom pre-existing column directly without recording it in manifest
-        if (! Schema::hasColumn($usersTable, 'host_preexisting_column')) {
-            Schema::table($usersTable, function ($table) {
-                $table->string('host_preexisting_column')->nullable();
-            });
-        }
-
-        // Verify it is NOT in manifest
-        $this->assertFalse(SchemaTracker::wasCreatedByPackage('column', $usersTable, 'host_preexisting_column'));
-
-        // Run user columns migration down()
-        $userMigration = require dirname(__DIR__, 2).'/database/migrations/2026_01_01_000002_add_rbac_columns_to_users_table.php';
-        $userMigration->down();
-
-        // Verify pre-existing column is STILL there!
-        $this->assertTrue(
-            Schema::hasColumn($usersTable, 'host_preexisting_column'),
-            'Pre-existing user column MUST NOT be dropped during package rollback!'
-        );
-
-        // Clean up mock column
-        Schema::table($usersTable, function ($table) {
-            $table->dropColumn('host_preexisting_column');
-        });
     }
 
     protected function createAdminUser()

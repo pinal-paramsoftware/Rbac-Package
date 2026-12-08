@@ -3,8 +3,7 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
-use Parth\LaravelRbacSuite\Support\SchemaTracker;
-use Parth\LaravelRbacSuite\Facades\RbacSuite;
+use Parth\LaravelRbacSuite\Support\RbacSuite;
 
 return new class extends Migration
 {
@@ -54,23 +53,16 @@ return new class extends Migration
 
                 $table->index(['user_id', 'otp_type', 'is_used'], 'email_login_otp_lookup_idx');
             });
-
-            SchemaTracker::recordCreatedTable($tableName);
         }
     }
 
     /**
-     * Reverse the migrations safely.
+     * Reverse the migrations.
      */
     public function down(): void
     {
         $tableName = $this->getTableName();
 
-        if (SchemaTracker::wasCreatedByPackage('table', $tableName)) {
-            Schema::dropIfExists($tableName);
-            SchemaTracker::forgetTrackedItem('table', $tableName);
-        }
-
-        SchemaTracker::dropManifestIfEmpty();
+        Schema::dropIfExists($tableName);
     }
 };

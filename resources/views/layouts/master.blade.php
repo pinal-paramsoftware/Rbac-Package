@@ -2,15 +2,15 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 
 <head>
-    @include(rbac_view_name('layouts.title-meta'))
-    @include(rbac_view_name('layouts.head'))
+    @include('layouts.title-meta')
+    @include('layouts.head')
     <meta name="csrf-token" content="{{ csrf_token() }}">
 
     @stack('styles')
 
     <!-- DataTables -->
-    <link href="{{ rbac_asset('libs/datatables/datatables.min.css') }}" rel="stylesheet" type="text/css" />
-    <link href="{{ rbac_asset('libs/sweetalert2/sweetalert2.min.css') }}" rel="stylesheet" type="text/css" />
+    <link href="{{ asset('assets/libs/datatables/datatables.min.css') }}" rel="stylesheet" type="text/css" />
+    <link href="{{ asset('assets/libs/sweetalert2/sweetalert2.min.css') }}" rel="stylesheet" type="text/css" />
 </head>
 
 @section('body')
@@ -19,8 +19,8 @@
 
     <!-- Begin page -->
     <div id="layout-wrapper">
-        @include(rbac_view_name('layouts.topbar'))
-        @include(rbac_view_name('layouts.sidebar'))
+        @include('layouts.topbar')
+        @include('layouts.sidebar')
 
         <!-- Start right Content here -->
         <div class="main-content">
@@ -29,15 +29,15 @@
                     @yield('content')
                 </div>
             </div>
-            @include(rbac_view_name('layouts.footer'))
+            @include('layouts.footer')
         </div>
     </div>
 
     <!-- Right Sidebar -->
-    @include(rbac_view_name('layouts.right-sidebar'))
+    @include('layouts.right-sidebar')
 
     <!-- JAVASCRIPT -->
-    @include(rbac_view_name('layouts.vendor-scripts'))
+    @include('layouts.vendor-scripts')
 </body>
 
 </html>

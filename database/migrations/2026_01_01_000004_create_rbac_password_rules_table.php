@@ -3,7 +3,6 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
-use Parth\LaravelRbacSuite\Support\SchemaTracker;
 
 return new class extends Migration
 {
@@ -32,23 +31,16 @@ return new class extends Migration
                 $table->boolean('is_active')->default(1);
                 $table->timestamps();
             });
-
-            SchemaTracker::recordCreatedTable($tableName);
         }
     }
 
     /**
-     * Reverse the migrations safely.
+     * Reverse the migrations.
      */
     public function down(): void
     {
         $tableName = $this->getTableName();
 
-        if (SchemaTracker::wasCreatedByPackage('table', $tableName)) {
-            Schema::dropIfExists($tableName);
-            SchemaTracker::forgetTrackedItem('table', $tableName);
-        }
-
-        SchemaTracker::dropManifestIfEmpty();
+        Schema::dropIfExists($tableName);
     }
 };

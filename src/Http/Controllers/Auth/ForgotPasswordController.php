@@ -17,6 +17,6 @@ class ForgotPasswordController extends BaseController
      */
     public function showLinkRequestForm()
     {
-        return rbac_view('auth.passwords.email');
+        return view('auth.passwords.email');
     }
 }

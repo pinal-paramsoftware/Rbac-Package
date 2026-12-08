@@ -5,8 +5,8 @@
     <meta charset="UTF-8">
     <title>Login</title>
 
-    <link href="{{ rbac_asset('css/bootstrap.css') }}" rel="stylesheet">
-    <link href="{{ rbac_asset('css/icons.css') }}" rel="stylesheet">
+    <link href="{{ asset('assets/css/bootstrap.css') }}" rel="stylesheet">
+    <link href="{{ asset('assets/css/icons.css') }}" rel="stylesheet">
 
     <style>
         body {

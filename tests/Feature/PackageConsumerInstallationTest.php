@@ -14,7 +14,6 @@ use Parth\LaravelRbacSuite\Models\AuthSetting;
 use Parth\LaravelRbacSuite\Models\PasswordRule;
 use Parth\LaravelRbacSuite\Models\Role;
 use Parth\LaravelRbacSuite\RbacSuiteServiceProvider;
-use Parth\LaravelRbacSuite\Support\SchemaTracker;
 use Parth\LaravelRbacSuite\Tests\TestCase;
 
 class PackageConsumerInstallationTest extends TestCase
@@ -37,19 +36,16 @@ class PackageConsumerInstallationTest extends TestCase
         $this->assertArrayHasKey('Parth\\LaravelRbacSuite\\', $composerData['autoload']['psr-4']);
         $this->assertEquals('src/', $composerData['autoload']['psr-4']['Parth\\LaravelRbacSuite\\']);
         $this->assertArrayHasKey('Parth\\LaravelRbacSuite\\Database\\Seeders\\', $composerData['autoload']['psr-4']);
-        $this->assertContains('src/helpers.php', $composerData['autoload']['files']);
+        $this->assertArrayNotHasKey('files', $composerData['autoload']);
 
-        // 3. Auto-Discovery Providers & Aliases
+        // 3. Auto-discovery: only the provider (it registers rbac:install), no facade alias
         $this->assertArrayHasKey('extra', $composerData);
         $this->assertArrayHasKey('laravel', $composerData['extra']);
         $this->assertContains(
             RbacSuiteServiceProvider::class,
             $composerData['extra']['laravel']['providers']
         );
-        $this->assertEquals(
-            'Parth\\LaravelRbacSuite\\Facades\\RbacSuite',
-            $composerData['extra']['laravel']['aliases']['RbacSuite']
-        );
+        $this->assertArrayNotHasKey('aliases', $composerData['extra']['laravel']);
 
         // 4. Critical runtime requirements
         $this->assertArrayHasKey('php', $composerData['require']);
@@ -58,15 +54,15 @@ class PackageConsumerInstallationTest extends TestCase
         $this->assertArrayHasKey('yajra/laravel-datatables-oracle', $composerData['require']);
     }
 
-    public function test_consumer_boot_sequence_functions_without_published_config(): void
+    public function test_config_files_have_the_expected_defaults(): void
     {
-        // Even when no configs are published in host config/ directory, package defaults merge seamlessly
+        // rbac:install copies these files into config/; the tests load the same files
         $this->assertNotEmpty(config('rbac-suite.user_model'));
         $this->assertEquals('web', config('rbac-suite.guard'));
         $this->assertEquals('Admin', config('rbac-suite.roles.admin_name'));
-        $this->assertEquals('vendor/rbac-suite', config('rbac-suite.assets_prefix'));
+        $this->assertEquals('/assets/images/logo-dark.png', config('rbac-suite.brand.logo_dark'));
 
-        // All auth pipeline defaults merge seamlessly
+        // Auth pipeline defaults
         $this->assertNotNull(config('auth-pipeline.stages.email_otp.expiry_minutes'));
         $this->assertNotNull(config('auth-pipeline.rate_limits.max_consecutive_failures'));
     }
@@ -200,8 +196,6 @@ class PackageConsumerInstallationTest extends TestCase
 
     public function test_migration_safety_audit_preserves_external_tables_and_columns_on_rollback(): void
     {
-        SchemaTracker::ensureManifestTable();
-
         // 1. Host app pre-existing table
         Schema::create('consumer_legacy_table', function ($table) {
             $table->id();
@@ -244,15 +238,5 @@ class PackageConsumerInstallationTest extends TestCase
     {
         $this->artisan('rbac:install')
             ->assertSuccessful();
-    }
-
-    public function test_middleware_aliases_are_registered(): void
-    {
-        $router = $this->app['router'];
-        $middleware = $router->getMiddleware();
-
-        $this->assertArrayHasKey('role', $middleware);
-        $this->assertArrayHasKey('permission', $middleware);
-        $this->assertArrayHasKey('role_or_permission', $middleware);
     }
 }

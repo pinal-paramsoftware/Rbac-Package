@@ -35,7 +35,7 @@ class WhatsAppGatewaySettings
         ];
 
         try {
-            $tableName = (new (RbacModelResolver::resolve('auth_provider_setting')))->getTable();
+            $tableName = (new AuthProviderSetting)->getTable();
             if (! Schema::hasTable($tableName)) {
                 return array_merge($settings, [
                     'has_token' => $settings['token'] !== '',
@@ -43,7 +43,7 @@ class WhatsAppGatewaySettings
                 ]);
             }
 
-            $providerSettings = RbacModelResolver::resolve('auth_provider_setting')::query()
+            $providerSettings = AuthProviderSetting::query()
                 ->where('provider_code', AuthProviderSetting::PROVIDER_WHATSAPP)
                 ->first();
 

@@ -3,7 +3,10 @@
 namespace Parth\LaravelRbacSuite\Tests;
 
 use Composer\Autoload\ClassLoader;
+use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Schema;
+use Parth\LaravelRbacSuite\Models\Permission;
+use Parth\LaravelRbacSuite\Models\Role;
 use Parth\LaravelRbacSuite\RbacSuiteServiceProvider;
 use Parth\LaravelRbacSuite\Tests\Fixtures\User;
 use PragmaRX\Google2FALaravel\ServiceProvider as Google2FAServiceProvider;
@@ -20,10 +23,6 @@ if (! class_exists(RbacSuiteServiceProvider::class)) {
     $loader = new ClassLoader;
     $loader->addPsr4('Parth\\LaravelRbacSuite\\Database\\Seeders\\', dirname(__DIR__).'/database/seeders/');
     $loader->register();
-}
-
-if (file_exists(dirname(__DIR__).'/src/helpers.php')) {
-    require_once dirname(__DIR__).'/src/helpers.php';
 }
 
 if (file_exists(__DIR__.'/fixtures/User.php')) {
@@ -71,6 +70,16 @@ abstract class TestCase extends PackageBaseTestCase
         if (isset($this->app) && ! $this->app->providerIsLoaded(RbacSuiteServiceProvider::class)) {
             $this->app->register(RbacSuiteServiceProvider::class);
         }
+
+        // rbac:install writes App\... and Database\Seeders\... classes into this test's app copy.
+        // A real project autoloads them through its composer.json; do the same here.
+        $loader = new ClassLoader;
+        $loader->addPsr4('App\\', app_path().'/');
+        $loader->addPsr4('Database\\Seeders\\', database_path('seeders').'/');
+        $loader->register();
+
+        // rbac:install runs composer require; never run composer from a test.
+        Process::fake();
 
         $this->setUpDatabase();
     }
@@ -172,7 +181,16 @@ abstract class TestCase extends PackageBaseTestCase
             'throttle' => 60,
         ]);
 
+        // The package code runs here as it is (Parth\LaravelRbacSuite\...): load what rbac:install
+        // would copy into a project, the config files, the views and the Spatie models.
+        $app['config']->set('rbac-suite', require dirname(__DIR__).'/config/rbac-suite.php');
+        $app['config']->set('auth-pipeline', require dirname(__DIR__).'/config/auth-pipeline.php');
         $app['config']->set('rbac-suite.user_model', 'App\\Models\\User');
+        $app['config']->push('view.paths', dirname(__DIR__).'/resources/views');
+        $app['config']->set('permission.models', [
+            'role' => Role::class,
+            'permission' => Permission::class,
+        ]);
     }
 
     /**

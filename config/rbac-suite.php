@@ -56,54 +56,6 @@ return [
 
     /*
     |--------------------------------------------------------------------------
-    | Customizable Application Controllers
-    |--------------------------------------------------------------------------
-    |
-    | The class that runs for each controller. This list is the ONLY place the
-    | package looks: nothing is guessed. `php artisan rbac:install` copies the
-    | full controller code into App\Http\Controllers\Rbac and points these
-    | entries at the copies. Point any entry at another class to use your own.
-    |
-    */
-    'controllers' => [
-        'AuthSettingController' => Parth\LaravelRbacSuite\Http\Controllers\AuthSettingController::class,
-        'DashboardController' => Parth\LaravelRbacSuite\Http\Controllers\DashboardController::class,
-        'PermissionController' => Parth\LaravelRbacSuite\Http\Controllers\PermissionController::class,
-        'RoleController' => Parth\LaravelRbacSuite\Http\Controllers\RoleController::class,
-        'RootRedirectController' => Parth\LaravelRbacSuite\Http\Controllers\RootRedirectController::class,
-        'UserController' => Parth\LaravelRbacSuite\Http\Controllers\UserController::class,
-        'ConfirmPasswordController' => Parth\LaravelRbacSuite\Http\Controllers\Auth\ConfirmPasswordController::class,
-        'ForgotPasswordController' => Parth\LaravelRbacSuite\Http\Controllers\Auth\ForgotPasswordController::class,
-        'LoginController' => Parth\LaravelRbacSuite\Http\Controllers\Auth\LoginController::class,
-        'RegisterController' => Parth\LaravelRbacSuite\Http\Controllers\Auth\RegisterController::class,
-        'ResetPasswordController' => Parth\LaravelRbacSuite\Http\Controllers\Auth\ResetPasswordController::class,
-        'VerificationController' => Parth\LaravelRbacSuite\Http\Controllers\Auth\VerificationController::class,
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Customizable Application Models
-    |--------------------------------------------------------------------------
-    |
-    | The class used for each model. This list is the ONLY place the package
-    | looks: nothing is guessed. `php artisan rbac:install` copies the full
-    | model code into App\Models and points these entries at the copies.
-    | Point any entry at another class to use your own.
-    |
-    */
-    'models' => [
-        'role' => Parth\LaravelRbacSuite\Models\Role::class,
-        'permission' => Parth\LaravelRbacSuite\Models\Permission::class,
-        'auth_setting' => Parth\LaravelRbacSuite\Models\AuthSetting::class,
-        'auth_provider_setting' => Parth\LaravelRbacSuite\Models\AuthProviderSetting::class,
-        'password_rule' => Parth\LaravelRbacSuite\Models\PasswordRule::class,
-        'email_login_otp' => Parth\LaravelRbacSuite\Models\EmailLoginOtp::class,
-        'user_two_factor' => Parth\LaravelRbacSuite\Models\UserTwoFactor::class,
-        'user_device' => Parth\LaravelRbacSuite\Models\UserDevice::class,
-    ],
-
-    /*
-    |--------------------------------------------------------------------------
     | SMS and WhatsApp OTP Gateways
     |--------------------------------------------------------------------------
     |
@@ -128,20 +80,10 @@ return [
     */
     'brand' => [
         'name' => env('APP_NAME', 'RBAC Suite'),
-        'logo_sm' => '/vendor/rbac-suite/images/logo-sm.png',
-        'logo_dark' => '/vendor/rbac-suite/images/logo-dark.png',
-        'logo_light' => '/vendor/rbac-suite/images/logo-light.png',
+        'logo_sm' => '/assets/images/logo-sm.png',
+        'logo_dark' => '/assets/images/logo-dark.png',
+        'logo_light' => '/assets/images/logo-light.png',
     ],
-
-    /*
-    |--------------------------------------------------------------------------
-    | Public Assets Prefix
-    |--------------------------------------------------------------------------
-    |
-    | Default prefix used by rbac_asset() helper when serving assets.
-    |
-    */
-    'assets_prefix' => env('RBAC_ASSETS_PREFIX', 'vendor/rbac-suite'),
 
     /*
     |--------------------------------------------------------------------------
@@ -155,18 +97,6 @@ return [
     |
     */
     'mobile_number_regex' => '/^\+?[1-9]\d{7,14}$/',
-
-    /*
-    |--------------------------------------------------------------------------
-    | Database Migrations
-    |--------------------------------------------------------------------------
-    |
-    | When enabled, package database migrations will be automatically loaded
-    | by the service provider unless already published to database/migrations.
-    | Set to false if you manage migrations exclusively in the host application.
-    |
-    */
-    'load_migrations' => env('RBAC_LOAD_MIGRATIONS', true),
 
     /*
     |--------------------------------------------------------------------------

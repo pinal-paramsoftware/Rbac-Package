@@ -1,4 +1,4 @@
-@extends(rbac_view_name('layouts.master-without-nav'))
+@extends('layouts.master-without-nav')
 @section('title')
     Confirm Password
 @endsection
@@ -10,9 +10,9 @@
                 <div class="col-md-8 col-lg-6 col-xl-5">
                     <div>
                         <a href="{{ url('/') }}" class="mb-5 d-block auth-logo">
-                            <img src="{{ rbac_asset('images/logo-dark.png') }}" alt="" height="22"
+                            <img src="{{ asset('assets/images/logo-dark.png') }}" alt="" height="22"
                                 class="logo logo-dark">
-                            <img src="{{ rbac_asset('images/logo-light.png') }}" alt="" height="22"
+                            <img src="{{ asset('assets/images/logo-light.png') }}" alt="" height="22"
                                 class="logo logo-light">
                         </a>
                         <div class="card">

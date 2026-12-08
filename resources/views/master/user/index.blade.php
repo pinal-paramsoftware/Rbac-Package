@@ -1,10 +1,10 @@
-@extends(rbac_view_name('layouts.master'))
+@extends('layouts.master')
 
 @section('title', 'User Master')
 
 @section('css')
-    <link href="{{ asset(config('rbac-suite.assets_prefix', 'vendor/rbac-suite') . '/libs/datatables/datatables.min.css') }}" rel="stylesheet" type="text/css" />
-    <link href="{{ asset(config('rbac-suite.assets_prefix', 'vendor/rbac-suite') . '/libs/sweetalert2/sweetalert2.min.css') }}" rel="stylesheet" type="text/css" />
+    <link href="{{ asset('assets/libs/datatables/datatables.min.css') }}" rel="stylesheet" type="text/css" />
+    <link href="{{ asset('assets/libs/sweetalert2/sweetalert2.min.css') }}" rel="stylesheet" type="text/css" />
     <style>
         .user-status-toggle {
             cursor: pointer;
@@ -19,7 +19,7 @@
 @endsection
 
 @section('content')
-    @component(rbac_view_name('common-components.breadcrumb'))
+    @component('common-components.breadcrumb')
         @slot('pagetitle')
             Masters
         @endslot
@@ -215,8 +215,8 @@
 @endsection
 
 @section('script')
-    <script src="{{ asset(config('rbac-suite.assets_prefix', 'vendor/rbac-suite') . '/libs/datatables/datatables.min.js') }}"></script>
-    <script src="{{ asset(config('rbac-suite.assets_prefix', 'vendor/rbac-suite') . '/libs/sweetalert2/sweetalert2.min.js') }}"></script>
+    <script src="{{ asset('assets/libs/datatables/datatables.min.js') }}"></script>
+    <script src="{{ asset('assets/libs/sweetalert2/sweetalert2.min.js') }}"></script>
 
     <script>
         $(document).ready(function() {

@@ -10,8 +10,9 @@ If you upgrade an existing project instead, go through every item below.
 
 ### 1. Install and publishing
 - Use `php artisan rbac:install`. The old flags (`--with-migrations`, `--publish-*`, …) are gone; only `--force` is left.
-- The nine `rbac-suite-*` publish tags are now one tag: `php artisan vendor:publish --tag=rbac-suite`.
-- The controllers and models are copied in full into `app/Http/Controllers/Rbac/` and `app/Models/`, and `config/rbac-suite.php` points at those copies. If you kept the old 13-line shell classes, replace them with the new copies.
+- There are no publish tags any more. `rbac:install` copies all code into your project with your namespaces: controllers into `app/Http/Controllers/Rbac/`, models into `app/Models/`, the contracts, rules, services, support classes and traits into `app/Contracts|Rules|Services|Support|Traits/`, the assets into `public/assets/` (was `public/vendor/rbac-suite/`). If you kept the old 13-line shell classes, replace them with the new copies.
+- After install nothing refers to the package, so you can run `composer remove pinal-paramsoftware/laravel-rbac-suite`. Install adds the packages the code needs (Spatie, laravel/ui, Yajra, google2fa, bacon-qr-code) to your `composer.json`.
+- `config/permission.php` must point at `App\Models\Role` and `App\Models\Permission`; install does this when it publishes Spatie's config.
 
 ### 2. Routes
 - All routes now live in your project's `routes/web.php`. The package does not load `routes/rbac.php` any more. Copy the routes from the package `routes/web.php` into yours and delete `routes/rbac.php`.
@@ -31,7 +32,8 @@ If you upgrade an existing project instead, go through every item below.
 
 ### 3. Config (`config/rbac-suite.php`)
 - Removed: `layout` and the whole `routes` block (`enabled`, `file`, `prefix`, `name_prefix`, `middleware`, `auth_middleware`, `redirect_root`); only `routes.dashboard_route` is left. To stop `/` redirecting, remove the `Route::get('/', …)` line from `routes/web.php`. To change middleware, edit the `Route::middleware(['auth'])` group in `routes/web.php`.
-- New: the `controllers` and `models` lists (the only place the package looks for these classes) and `mobile_number_regex`.
+- Also removed: the `controllers` and `models` lists, `assets_prefix` (`RBAC_ASSETS_PREFIX`) and `load_migrations`. The copied code uses its classes directly. The brand logos are now `/assets/images/...`.
+- New: `mobile_number_regex` and `gateways`.
 - The easiest way is to publish the new config with `--force` and add your values back.
 
 ### 4. Database
@@ -47,10 +49,23 @@ Write your own migration for these changes, or start from a fresh database.
 | `users` | `is_active` is a `boolean` (was `string(1)`) |
 
 ### 5. Code that calls the package
-- `RbacSuite::layout()`, `RbacSuite::getLayout()` and `RbacViewResolver::resolveLayout()` were removed. Pages use `@extends(rbac_view_name('layouts.master'))`; edit `resources/views/layouts/master.blade.php` to change the layout.
+- `RbacSuite::layout()`, `RbacSuite::getLayout()` and `RbacViewResolver::resolveLayout()` were removed. Pages use `@extends('layouts.master')`; edit `resources/views/layouts/master.blade.php` to change the layout.
 - `AuthSetting::clearCache()` and `LoginController::resetSettingsCache()` were removed. Settings are read from the database each time, so there is nothing to clear.
 - `getUserModelClass()` / `getUserClass()` on the controllers were removed. Use `RbacSuite::userModel()`.
 - `EmailOtpSmtpSettings::apply()` was removed: it overwrote `mail.default` and `mail.from`. Send with `Mail::mailer(EmailOtpSmtpSettings::mailer())` and take the sender from `EmailOtpSmtpSettings::from()`. Email OTP now uses your app's mailer when no SMTP is saved on the settings page.
 - `is_active` is now `true` / `false`. Replace checks such as `$user->is_active === '1'` with `$user->is_active`.
 - Mobile numbers accept international numbers by default. To allow only one country, set `mobile_number_regex`.
-- Views that you published earlier still load Bootstrap 4 from a CDN. Publish the views again with `--force`, or move your changes onto the new Bootstrap 5 views.
+- Views that you published earlier still load Bootstrap 4 from a CDN. Copy the views again with `rbac:install --force`, or move your changes onto the new Bootstrap 5 views.
+
+### 6. Package APIs that are gone (the code is now yours)
+
+| Removed | Use instead |
+|---|---|
+| `RbacSuite` facade and alias (`Parth\LaravelRbacSuite\Facades\RbacSuite`) | `App\Support\RbacSuite`, a class with static methods: `RbacSuite::userModel()`, `guard()`, `dashboardUrl()`, `isAdmin()`, `adminRoleName()`, `otpGateway()` |
+| `rbac_view('x')`, `rbac_view_name('x')` | `view('x')`, `'x'` |
+| `rbac_asset('css/app.css')`, `@rbacAsset` | `asset('assets/css/app.css')` |
+| `rbac_controller()`, `rbac_model()`, `RbacSuite::controller()` / `model()` / `view()` | The class itself, for example `App\Models\Role::class` |
+| `RbacViewResolver`, `RbacControllerResolver`, `RbacModelResolver` | Nothing: views have plain names and classes are used directly |
+| `SchemaTracker` and its `rbac_schema_manifest` table | Nothing: migration `down()` drops the tables and columns it adds |
+| The `rbac-suite::` view namespace and the `rbac.*` middleware aliases | Plain view names; the middleware in `routes/web.php` |
+| `Parth\LaravelRbacSuite\...` classes in your code | The copies under `App\...` and `Database\Seeders\...` |

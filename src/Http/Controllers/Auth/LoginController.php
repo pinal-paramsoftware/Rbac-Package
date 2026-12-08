@@ -29,7 +29,7 @@ use Parth\LaravelRbacSuite\Support\EmailOtpSmtpSettings;
 use Parth\LaravelRbacSuite\Support\MobileOtpSmsConfiguration;
 use Parth\LaravelRbacSuite\Support\WhatsAppOtpConfiguration;
 use PragmaRX\Google2FA\Google2FA;
-use Parth\LaravelRbacSuite\Facades\RbacSuite;
+use Parth\LaravelRbacSuite\Support\RbacSuite;
 
 class LoginController extends BaseController
 {
@@ -45,7 +45,7 @@ class LoginController extends BaseController
 
     protected function authView(string $viewName, array $data = [])
     {
-        return rbac_view($viewName, $data);
+        return view($viewName, $data);
     }
 
     protected Google2FA $google2fa;
@@ -70,7 +70,7 @@ class LoginController extends BaseController
     {
         $registrationEnabled = AuthSetting::isRegistrationEnabled();
 
-        return rbac_view('auth.login', compact('registrationEnabled'));
+        return view('auth.login', compact('registrationEnabled'));
     }
 
     public function generateCaptcha()
@@ -1469,7 +1469,7 @@ class LoginController extends BaseController
 
         $from = EmailOtpSmtpSettings::from();
 
-        Mail::mailer(EmailOtpSmtpSettings::mailer())->send(rbac_view_name('emails.otp'), [
+        Mail::mailer(EmailOtpSmtpSettings::mailer())->send('emails.otp', [
             'user' => $user,
             'otp' => $otp,
             'expiry' => $this->getExpiryMinutes(AuthSetting::CODE_EMAIL_OTP),

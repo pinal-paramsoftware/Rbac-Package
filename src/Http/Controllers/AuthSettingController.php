@@ -25,7 +25,7 @@ use Parth\LaravelRbacSuite\Support\MobileOtpSmsSettings;
 use Parth\LaravelRbacSuite\Support\WhatsAppGatewaySettings;
 use Parth\LaravelRbacSuite\Support\WhatsAppOtpConfiguration;
 use PragmaRX\Google2FA\Google2FA;
-use Parth\LaravelRbacSuite\Facades\RbacSuite;
+use Parth\LaravelRbacSuite\Support\RbacSuite;
 
 class AuthSettingController extends BaseController
 {
@@ -37,7 +37,7 @@ class AuthSettingController extends BaseController
     {
         $title = 'Auth-Settings';
 
-        return rbac_view('master.AuthSettings.setting', compact('title'));
+        return view('master.AuthSettings.setting', compact('title'));
     }
 
     /* =========================
@@ -265,7 +265,7 @@ class AuthSettingController extends BaseController
         try {
             $from = EmailOtpSmtpSettings::from();
 
-            Mail::mailer(EmailOtpSmtpSettings::mailer())->send(rbac_view_name('emails.smtp-test'), [], function ($message) use ($recipientEmail, $from): void {
+            Mail::mailer(EmailOtpSmtpSettings::mailer())->send('emails.smtp-test', [], function ($message) use ($recipientEmail, $from): void {
                 $message->from($from['address'], $from['name'] !== '' ? $from['name'] : null)
                     ->to($recipientEmail)
                     ->subject('SMTP Configuration Test Email');

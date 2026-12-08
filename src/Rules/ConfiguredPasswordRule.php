@@ -6,7 +6,6 @@ use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Translation\PotentiallyTranslatedString;
 use Parth\LaravelRbacSuite\Models\PasswordRule;
-use Parth\LaravelRbacSuite\Support\RbacModelResolver;
 
 class ConfiguredPasswordRule implements ValidationRule
 {
@@ -28,7 +27,7 @@ class ConfiguredPasswordRule implements ValidationRule
             return;
         }
 
-        $activeRules = $this->rules ?? RbacModelResolver::resolve('password_rule')::getActiveRules();
+        $activeRules = $this->rules ?? PasswordRule::getActiveRules();
 
         // 1. Minimum Length (enforce at least 8 characters when enabled, fallback to baseline 6)
         if (isset($activeRules[PasswordRule::RULE_MIN_LENGTH])) {

@@ -5,14 +5,10 @@ namespace Parth\LaravelRbacSuite\Tests\Feature;
 require_once __DIR__.'/../TestCase.php';
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
-use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\View;
 use Parth\LaravelRbacSuite\Database\Seeders\RbacSuiteDatabaseSeeder;
-use Parth\LaravelRbacSuite\Facades\RbacSuite;
 use Parth\LaravelRbacSuite\Models\AuthSetting;
-use Parth\LaravelRbacSuite\RbacSuiteServiceProvider;
-use Parth\LaravelRbacSuite\Support\RbacViewResolver;
 use Parth\LaravelRbacSuite\Tests\TestCase;
 
 class DirectViewPublishingAndResolutionTest extends TestCase
@@ -50,14 +46,20 @@ class DirectViewPublishingAndResolutionTest extends TestCase
     }
 
     /**
-     * Test 1: The view publish tag maps directly to resources/views/.
+     * Test 1: rbac:install copies the views straight into resources/views/.
      */
-    public function test_view_publish_tag_points_directly_to_resources_views(): void
+    public function test_install_copies_views_directly_into_resources_views(): void
     {
-        // the single rbac-suite tag publishes the views straight into resources/views
-        $paths = RbacSuiteServiceProvider::pathsToPublish(RbacSuiteServiceProvider::class, 'rbac-suite');
-        $this->assertContains(resource_path('views'), array_values($paths));
-        $this->assertNotContains(resource_path('views/vendor/rbac-suite'), array_values($paths));
+        $this->artisan('rbac:install')->assertSuccessful();
+
+        $this->assertFileExists(resource_path('views/auth/login.blade.php'));
+        $this->assertFileExists(resource_path('views/layouts/master.blade.php'));
+        $this->assertDirectoryDoesNotExist(resource_path('views/vendor/rbac-suite'));
+
+        // The copied views use the project's model, not the package one
+        $login = File::get(resource_path('views/auth/login.blade.php'));
+        $this->assertStringContainsString('use App\\Models\\AuthSetting;', $login);
+        $this->assertStringNotContainsString('Parth\\', $login);
     }
 
     /**
@@ -227,39 +229,23 @@ class DirectViewPublishingAndResolutionTest extends TestCase
 
         View::prependLocation($customViewsDir);
 
-        $this->assertEquals('layouts.sidebar', RbacViewResolver::resolve('layouts.sidebar'));
-        $this->assertEquals('layouts.sidebar', RbacViewResolver::resolve('rbac-suite::layouts.sidebar'));
-        $this->assertEquals('common-components.breadcrumb', RbacViewResolver::resolve('common-components.breadcrumb'));
-
-        $renderedSidebar = rbac_view('layouts.sidebar')->render();
+        $renderedSidebar = view('layouts.sidebar')->render();
         $this->assertStringContainsString('CUSTOM HOST SIDEBAR NAVIGATION', $renderedSidebar);
 
-        $renderedBreadcrumb = rbac_view('common-components.breadcrumb', ['title' => 'Test Page'])->render();
+        $renderedBreadcrumb = view('common-components.breadcrumb', ['title' => 'Test Page'])->render();
         $this->assertStringContainsString('CUSTOM HOST BREADCRUMB', strtoupper($renderedBreadcrumb));
     }
 
     /**
-     * Test 7: Internal package fallback works when host views are absent.
+     * Test 7: Views have plain names, like any project view. There is no rbac-suite:: namespace.
      */
-    public function test_internal_package_fallback_works_when_host_views_are_absent(): void
+    public function test_views_use_plain_names_without_a_package_namespace(): void
     {
-        // For views that only exist in package (e.g. absent in host)
-        $resolvedDashboard = RbacViewResolver::resolve('nonexistent-view-name');
-        $this->assertEquals('nonexistent-view-name', $resolvedDashboard);
-
-        // Layout fallback: no host layout, so the bundled one is used
-        $this->assertEquals('rbac-suite::layouts.master', rbac_view_name('layouts.master'));
-
-        // Standard views in absence of host overrides resolve to package namespace
-        $cleanViews = ['dashboard', 'auth.login', 'auth.register', 'roles.index'];
-        foreach ($cleanViews as $view) {
-            $resolved = RbacViewResolver::resolve($view);
-            $this->assertTrue(
-                $resolved === $view || $resolved === 'rbac-suite::'.$view,
-                "View [{$view}] must resolve to either host view or rbac-suite:: fallback."
-            );
-            $this->assertTrue(View::exists($resolved), "Resolved view [{$resolved}] must exist.");
+        foreach (['dashboard', 'auth.login', 'auth.register', 'roles.index', 'layouts.master'] as $view) {
+            $this->assertTrue(View::exists($view), "View [{$view}] must exist.");
         }
+
+        $this->assertFalse(View::exists('rbac-suite::dashboard'));
     }
 
     /**
@@ -288,58 +274,27 @@ class DirectViewPublishingAndResolutionTest extends TestCase
     }
 
     /**
-     * Test 9: Repeated publishing does not silently overwrite customizations.
+     * Test 9: Running rbac:install again keeps your changes; only --force replaces them.
      */
-    public function test_repeated_publishing_does_not_overwrite_customizations_without_force(): void
+    public function test_repeated_install_does_not_overwrite_customizations_without_force(): void
     {
-        $destDir = $this->tempDir.'/publish_dest';
-        File::makeDirectory($destDir.'/auth', 0755, true);
-
-        $loginFile = $destDir.'/auth/login.blade.php';
+        $loginFile = resource_path('views/auth/login.blade.php');
+        File::ensureDirectoryExists(dirname($loginFile));
         File::put($loginFile, '<!-- DEVELOPER CUSTOM LOGIN DO NOT OVERWRITE -->');
 
-        // Simulate safe publish without force (copy file if not exists)
-        $sourceLogin = dirname(__DIR__, 2).'/resources/views/auth/login.blade.php';
-
-        // When force is false, existing file must remain intact
-        if (! File::exists($loginFile)) {
-            File::copy($sourceLogin, $loginFile);
-        }
+        $this->artisan('rbac:install')->assertSuccessful();
 
         $this->assertStringContainsString(
             'DEVELOPER CUSTOM LOGIN DO NOT OVERWRITE',
             File::get($loginFile),
-            'Existing customized view must not be overwritten when published without force.'
+            'Existing customized view must not be overwritten without --force.'
         );
 
-        // When force is explicitly requested, overwrite occurs
-        File::copy($sourceLogin, $loginFile);
+        $this->artisan('rbac:install', ['--force' => true])->assertSuccessful();
         $this->assertStringNotContainsString(
             'DEVELOPER CUSTOM LOGIN DO NOT OVERWRITE',
             File::get($loginFile),
             'Customized view is replaced only when explicitly forced.'
         );
-    }
-
-    /**
-     * Test 10: Helper functions and RbacSuite facade view resolution methods.
-     */
-    public function test_helper_functions_and_facade_methods(): void
-    {
-        $this->assertEquals(
-            RbacViewResolver::resolve('dashboard'),
-            rbac_view_name('dashboard')
-        );
-
-        $this->assertEquals(
-            RbacViewResolver::resolve('auth.login'),
-            RbacSuite::resolveView('auth.login')
-        );
-
-        $viewInstance = rbac_view('dashboard');
-        $this->assertInstanceOf(\Illuminate\Contracts\View\View::class, $viewInstance);
-
-        $facadeViewInstance = RbacSuite::view('dashboard');
-        $this->assertInstanceOf(\Illuminate\Contracts\View\View::class, $facadeViewInstance);
     }
 }
