@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\View;
 use Parth\LaravelRbacSuite\Database\Seeders\DefaultAdminUserSeeder;
-use Parth\LaravelRbacSuite\Database\Seeders\RbacSuiteDatabaseSeeder;
+use Parth\LaravelRbacSuite\Database\Seeders\AccessControlSeeder;
 use Parth\LaravelRbacSuite\Database\Seeders\RolePermissionSeeder;
 use Parth\LaravelRbacSuite\Models\Role;
 use Parth\LaravelRbacSuite\Tests\TestCase;
@@ -46,22 +46,25 @@ class PublishingAndCustomizationTest extends TestCase
         $this->artisan('rbac:install')->assertSuccessful();
 
         foreach ([
-            app_path('Http/Controllers/Rbac/Auth/LoginController.php'),
-            app_path('Http/Controllers/Rbac/DashboardController.php'),
+            app_path('Http/Controllers/Auth/LoginController.php'),
+            app_path('Http/Controllers/DashboardController.php'),
             app_path('Models/Role.php'),
             app_path('Models/User.php'),
             app_path('Models/AuthSetting.php'),
-            app_path('Support/RbacSuite.php'),
-            app_path('Traits/HasRbacUser.php'),
-            config_path('rbac-suite.php'),
+            app_path('Traits/HasRoleAccess.php'),
             config_path('auth-pipeline.php'),
-            database_path('seeders/RbacSuiteDatabaseSeeder.php'),
+            database_path('seeders/AccessControlSeeder.php'),
             resource_path('views/layouts/master.blade.php'),
             public_path('assets/css/app.css'),
             base_path('routes/web.php'),
         ] as $path) {
             $this->assertFileExists($path);
         }
+
+        // No extra folder or file with the package name
+        $this->assertDirectoryDoesNotExist(app_path('Http/Controllers/Rbac'));
+        $this->assertFileDoesNotExist(app_path('Support/RbacSuite.php'));
+        $this->assertFileDoesNotExist(config_path('rbac-suite.php'));
     }
 
     /**
@@ -92,17 +95,17 @@ class PublishingAndCustomizationTest extends TestCase
         $this->artisan('rbac:install')->assertSuccessful();
 
         $this->assertStringContainsString(
-            'namespace App\\Http\\Controllers\\Rbac\\Auth;',
-            File::get(app_path('Http/Controllers/Rbac/Auth/LoginController.php'))
+            'namespace App\\Http\\Controllers\\Auth;',
+            File::get(app_path('Http/Controllers/Auth/LoginController.php'))
         );
         $this->assertStringContainsString('namespace App\\Models;', File::get(app_path('Models/Role.php')));
-        $this->assertStringContainsString('use App\\Traits\\HasRbacUser;', File::get(app_path('Models/User.php')));
+        $this->assertStringContainsString('use App\\Traits\\HasRoleAccess;', File::get(app_path('Models/User.php')));
         $this->assertStringContainsString(
             'namespace Database\\Seeders;',
-            File::get(database_path('seeders/RbacSuiteDatabaseSeeder.php'))
+            File::get(database_path('seeders/AccessControlSeeder.php'))
         );
         $this->assertStringContainsString(
-            'App\\Http\\Controllers\\Rbac\\Auth\\LoginController',
+            'App\\Http\\Controllers\\Auth\\LoginController',
             File::get(base_path('routes/web.php'))
         );
 
@@ -124,11 +127,26 @@ class PublishingAndCustomizationTest extends TestCase
     }
 
     /**
+     * Test 4b: When the project requires this package, rbac:install removes it at the end.
+     */
+    public function test_install_removes_the_package_from_the_project(): void
+    {
+        $composerFile = base_path('composer.json');
+        $composer = File::exists($composerFile) ? json_decode(File::get($composerFile), true) : [];
+        $composer['require']['pinal-paramsoftware/laravel-rbac-suite'] = '^1.0';
+        File::put($composerFile, json_encode($composer, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES));
+
+        $this->artisan('rbac:install')->assertSuccessful();
+
+        Process::assertRan(fn ($process) => (array) $process->command === ['composer', 'remove', 'pinal-paramsoftware/laravel-rbac-suite']);
+    }
+
+    /**
      * Test 5: A file you changed is kept when rbac:install runs again; --force replaces it.
      */
     public function test_install_keeps_existing_files_unless_forced(): void
     {
-        $file = app_path('Http/Controllers/Rbac/DashboardController.php');
+        $file = app_path('Http/Controllers/DashboardController.php');
         File::ensureDirectoryExists(dirname($file));
         File::put($file, '<?php // MY DASHBOARD');
 
@@ -211,13 +229,13 @@ class PublishingAndCustomizationTest extends TestCase
      */
     public function test_seeders_are_strictly_idempotent(): void
     {
-        $this->seed(RbacSuiteDatabaseSeeder::class);
+        $this->seed(AccessControlSeeder::class);
 
         $roleCount = Role::count();
         $this->assertGreaterThan(0, $roleCount);
 
         // Re-run seeder
-        $this->seed(RbacSuiteDatabaseSeeder::class);
+        $this->seed(AccessControlSeeder::class);
         $this->assertEquals($roleCount, Role::count(), 'Role count must remain identical after re-seed');
 
         $this->seed(DefaultAdminUserSeeder::class);

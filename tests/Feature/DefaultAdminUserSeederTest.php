@@ -8,7 +8,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Parth\LaravelRbacSuite\Database\Seeders\DefaultAdminUserSeeder;
-use Parth\LaravelRbacSuite\Database\Seeders\RbacSuiteDatabaseSeeder;
+use Parth\LaravelRbacSuite\Database\Seeders\AccessControlSeeder;
 use Parth\LaravelRbacSuite\Database\Seeders\RolePermissionSeeder;
 use Parth\LaravelRbacSuite\Models\Permission;
 use Parth\LaravelRbacSuite\Models\Role;
@@ -63,7 +63,7 @@ class DefaultAdminUserSeederTest extends TestCase
     public function test_running_seeder_twice_is_idempotent_and_creates_no_duplicates(): void
     {
         // First run
-        $this->seed(RbacSuiteDatabaseSeeder::class);
+        $this->seed(AccessControlSeeder::class);
 
         $initialUserCount = User::where('email', 'admin@gmail.com')->count();
         $initialRoleCount = Role::count();
@@ -73,7 +73,7 @@ class DefaultAdminUserSeederTest extends TestCase
 
         // Second run
         $this->seed(DefaultAdminUserSeeder::class);
-        $this->seed(RbacSuiteDatabaseSeeder::class);
+        $this->seed(AccessControlSeeder::class);
 
         $this->assertEquals(1, User::where('email', 'admin@gmail.com')->count(), 'Duplicate admin user must not be created');
         $this->assertEquals($initialRoleCount, Role::count(), 'Duplicate roles must not be created');
@@ -114,7 +114,7 @@ class DefaultAdminUserSeederTest extends TestCase
     {
         $this->assertDatabaseMissing('users', ['email' => 'admin@gmail.com']);
 
-        $this->seed(RbacSuiteDatabaseSeeder::class);
+        $this->seed(AccessControlSeeder::class);
 
         $this->assertDatabaseHas('users', ['email' => 'admin@gmail.com']);
         $this->assertDatabaseHas('roles', ['name' => 'Admin']);

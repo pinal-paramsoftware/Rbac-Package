@@ -15,7 +15,7 @@ class Permission extends SpatiePermission
             return true;
         }
 
-        $adminName = strtolower(config('rbac-suite.roles.admin_name', 'Admin'));
+        $adminName = strtolower(Role::ADMIN);
 
         return $this->roles()
             ->whereRaw('LOWER(name) != ?', [$adminName])

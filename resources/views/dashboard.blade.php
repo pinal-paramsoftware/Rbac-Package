@@ -21,7 +21,7 @@
     <div class="col-12">
         <div class="card">
             <div class="card-body text-center py-5">
-                <h1 class="display-5 fw-bold text-primary mb-3">Welcome to RBAC</h1>
+                <h1 class="display-5 fw-bold text-primary mb-3">Welcome to {{ config('app.name') }}</h1>
                 <p class="lead text-muted mb-4">Enterprise Role-Based Access Control and Authentication Pipeline</p>
                 <div class="d-inline-block alert alert-light border px-4 py-2">
                     <i class="uil-user-check text-success me-2"></i> Logged in as: <strong>{{ auth()->user()->email ?? auth()->user()->name ?? 'User' }}</strong>

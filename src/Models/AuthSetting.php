@@ -35,10 +35,7 @@ class AuthSetting extends Model
         'is_active',
     ];
 
-    public function getTable(): string
-    {
-        return config('rbac-suite.tables.authentication_settings', 'authentication_settings');
-    }
+    protected $table = 'authentication_settings';
 
     /**
      * Helper method to get setting by auth_code.

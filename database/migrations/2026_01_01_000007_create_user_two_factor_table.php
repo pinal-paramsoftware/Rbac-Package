@@ -11,7 +11,15 @@ return new class extends Migration
      */
     protected function getTableName(): string
     {
-        return config('rbac-suite.tables.authentication_settings', 'authentication_settings');
+        return 'user_two_factor';
+    }
+
+    /**
+     * Resolve the target users table name.
+     */
+    protected function getUsersTable(): string
+    {
+        return 'users';
     }
 
     /**
@@ -20,17 +28,19 @@ return new class extends Migration
     public function up(): void
     {
         $tableName = $this->getTableName();
+        $usersTable = $this->getUsersTable();
 
         if (! Schema::hasTable($tableName)) {
-            Schema::create($tableName, function (Blueprint $table) {
+            Schema::create($tableName, function (Blueprint $table) use ($usersTable) {
                 $table->id();
-                $table->string('auth_code', 50)->unique();
-                $table->string('auth_name', 100);
-                $table->boolean('is_enabled')->default(1);
-                $table->integer('otp_attempt')->nullable();
-                $table->integer('otp_reset_time')->nullable();
-                $table->integer('otp_expiry_time')->nullable();
+                // one 2FA row per user
+                $table->foreignId('user_id')->unique()->constrained($usersTable)->cascadeOnDelete();
+                // text: the encrypted 2FA secret is longer than 100 characters
+                $table->text('secret_key')->nullable();
+                $table->boolean('is_enabled')->default(0);
                 $table->boolean('is_active')->nullable()->default(1);
+                $table->boolean('is_setup_completed')->default(0)->nullable();
+                $table->unsignedBigInteger('last_verified_window')->nullable();
                 $table->timestamps();
             });
         }

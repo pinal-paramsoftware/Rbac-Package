@@ -65,9 +65,9 @@ class PermissionController extends BaseController
         DB::beginTransaction();
 
         try {
-            $adminRoleName = config('rbac-suite.roles.admin_name', 'Admin');
+            $adminRoleName = Role::ADMIN;
             $adminRole = Role::whereRaw('LOWER(name) = ?', [strtolower($adminRoleName)])->first();
-            $guardName = config('rbac-suite.guard', 'web');
+            $guardName = 'web';
             $createdPermissions = [];
 
             // Create permission for each operation and assign to admin
@@ -214,9 +214,9 @@ class PermissionController extends BaseController
             }
 
             // Create new permissions and assign to admin role
-            $adminRoleName = config('rbac-suite.roles.admin_name', 'Admin');
+            $adminRoleName = Role::ADMIN;
             $adminRole = Role::whereRaw('LOWER(name) = ?', [strtolower($adminRoleName)])->first();
-            $guardName = config('rbac-suite.guard', 'web');
+            $guardName = 'web';
             $updatedPermissions = [];
 
             foreach ($operations as $operation) {
@@ -355,7 +355,7 @@ class PermissionController extends BaseController
             return true;
         }
 
-        $adminRoleName = strtolower(config('rbac-suite.roles.admin_name', 'Admin'));
+        $adminRoleName = strtolower(Role::ADMIN);
 
         return $permission->roles()
             ->whereRaw('LOWER(name) != ?', [$adminRoleName])

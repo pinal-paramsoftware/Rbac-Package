@@ -74,7 +74,7 @@
 
                                             {{-- DELETE --}}
                                             @can('role-delete')
-                                                @if (strtolower($role->name) === strtolower(config('rbac-suite.roles.admin_name', 'Admin')))
+                                                @if (strtolower($role->name) === strtolower(\Parth\LaravelRbacSuite\Models\Role::ADMIN))
                                                     <button type="button" class="btn btn-sm btn-secondary" disabled
                                                         data-bs-toggle="tooltip" title="Admin role cannot be deleted">
                                                         <i class="uil uil-trash-alt"></i>

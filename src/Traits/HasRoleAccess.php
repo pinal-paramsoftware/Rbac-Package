@@ -8,17 +8,18 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Parth\LaravelRbacSuite\Models\UserDevice;
 use Parth\LaravelRbacSuite\Models\UserTwoFactor;
-use Parth\LaravelRbacSuite\Support\RbacSuite;
 use Spatie\Permission\Traits\HasRoles;
+use App\Models\User;
+use Parth\LaravelRbacSuite\Models\Role;
 
-trait HasRbacUser
+trait HasRoleAccess
 {
     use HasRoles, SoftDeletes;
 
     /**
-     * Initialize HasRbacUser trait.
+     * Initialize HasRoleAccess trait.
      */
-    public function initializeHasRbacUser(): void
+    public function initializeHasRoleAccess(): void
     {
         $this->mergeCasts([
             'email_verified_at' => 'datetime',
@@ -32,7 +33,7 @@ trait HasRbacUser
     /**
      * Bootstrap model events for audit fields.
      */
-    public static function bootHasRbacUser(): void
+    public static function bootHasRoleAccess(): void
     {
         static::creating(function ($user) {
             if (auth()->check() && empty($user->created_id)) {
@@ -79,7 +80,7 @@ trait HasRbacUser
      */
     public function isAdmin(): bool
     {
-        $adminName = config('rbac-suite.roles.admin_name', 'Admin');
+        $adminName = Role::ADMIN;
 
         if ($this->relationLoaded('roles')) {
             return $this->roles->contains(function ($role) use ($adminName) {
@@ -111,7 +112,7 @@ trait HasRbacUser
      */
     public function creator(): BelongsTo
     {
-        return $this->belongsTo(RbacSuite::userModel(), 'created_id');
+        return $this->belongsTo(User::class, 'created_id');
     }
 
     /**
@@ -119,7 +120,7 @@ trait HasRbacUser
      */
     public function updater(): BelongsTo
     {
-        return $this->belongsTo(RbacSuite::userModel(), 'updated_id');
+        return $this->belongsTo(User::class, 'updated_id');
     }
 
     /**
@@ -127,7 +128,7 @@ trait HasRbacUser
      */
     public function deleter(): BelongsTo
     {
-        return $this->belongsTo(RbacSuite::userModel(), 'deleted_id');
+        return $this->belongsTo(User::class, 'deleted_id');
     }
 
     /**
@@ -135,6 +136,6 @@ trait HasRbacUser
      */
     public function passwordUpdater(): BelongsTo
     {
-        return $this->belongsTo(RbacSuite::userModel(), 'password_updated_id');
+        return $this->belongsTo(User::class, 'password_updated_id');
     }
 }

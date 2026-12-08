@@ -29,8 +29,5 @@ class EmailLoginOtp extends Model
         'is_used' => 'boolean',
     ];
 
-    public function getTable(): string
-    {
-        return config('rbac-suite.tables.email_login_otp', 'email_login_otp');
-    }
+    protected $table = 'email_login_otp';
 }

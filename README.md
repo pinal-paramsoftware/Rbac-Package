@@ -25,11 +25,11 @@ An enterprise-grade, modular Role-Based Access Control (RBAC) and Multi-Layer Au
   - **Hardware Device / MAC Authorization**: SHA-256 device token verification and hardware MAC inventory audit for native/managed environments.
 - **Your code after install, like Laravel Breeze**:
   - `php artisan rbac:install` copies all code (controllers, models, services, routes, views, config, migrations, seeders, assets) into the normal Laravel folders, with your project's own namespaces (`App\...`, `Database\Seeders`).
-  - Nothing in your project refers to the package afterwards, so you can remove it with `composer remove`.
+  - Nothing in your project refers to the package afterwards, and install removes the package itself at the end (`composer remove`).
   - Running install again never overwrites a file you already have (only `--force` does).
 - **Configurable UI Shell & Bundled Theme**: Bundled with a responsive Bootstrap 5 / Minia admin shell, copied into `resources/views` so every page extends `layouts.master` (change that one `@extends` line to use your own layout).
 - **Additive migrations**: `Schema::hasTable` / `Schema::hasColumn` guards skip a table or column your project already has.
-- **Decoupled Architecture**: Drop-in `HasRbacUser` trait for host application User models with standard Spatie `HasRoles` fallback support.
+- **Decoupled Architecture**: Drop-in `HasRoleAccess` trait for host application User models with standard Spatie `HasRoles` fallback support.
 
 ---
 
@@ -50,7 +50,7 @@ The package is an installer, like Laravel Breeze. `rbac:install` copies its code
 ```
 Package (vendor/pinal-paramsoftware/...)        Your project after rbac:install
 ┌──────────────────────────────────┐            ┌──────────────────────────────────────────┐
-│ src/Http/Controllers             │ ─────────> │ app/Http/Controllers/Rbac/               │
+│ src/Http/Controllers             │ ─────────> │ app/Http/Controllers/                    │
 │ src/Models                       │            │ app/Models/                              │
 │ src/Contracts, Rules, Services,  │  copy +    │ app/Contracts, Rules, Services,          │
 │     Support, Traits              │  namespace │     Support, Traits                      │
@@ -63,7 +63,7 @@ Package (vendor/pinal-paramsoftware/...)        Your project after rbac:install
 └──────────────────────────────────┘            └──────────────────────────────────────────┘
 ```
 
-- **Controllers, models and services** are normal classes in `app/`: `App\Http\Controllers\Rbac\...`, `App\Models\Role`, `App\Support\RbacSuite`, and so on.
+- **Controllers, models and services** are normal classes in `app/`: `App\Http\Controllers\...`, `App\Models\Role`, `App\Traits\HasRoleAccess`, and so on. Nothing installed has "rbac" in its name.
 - **Routes** are in your `routes/web.php`, which Laravel loads as usual.
 - **Views** are in `resources/views/` with plain names (`view('roles.index')`, `@extends('layouts.master')`).
 - **Assets** are in `public/assets/` and used with `asset('assets/...')`.
@@ -91,19 +91,20 @@ This single command does everything:
 
    | Files | Destination |
    | :--- | :--- |
-   | Controllers | `app/Http/Controllers/Rbac/` (`App\Http\Controllers\Rbac`) |
+   | Controllers | `app/Http/Controllers/` (`App\Http\Controllers`) |
    | Models | `app/Models/` (`App\Models`) |
    | Contracts, rules, services, support classes, traits | `app/Contracts/`, `app/Rules/`, `app/Services/`, `app/Support/`, `app/Traits/` |
    | Routes | `routes/web.php` |
    | Views | `resources/views/` |
    | UI assets | `public/assets/` |
-   | Configuration | `config/rbac-suite.php`, `config/auth-pipeline.php`, `config/permission.php` |
+   | Configuration | `config/auth-pipeline.php`, `config/permission.php` (there is no package config file: the admin role, user role, guard and mobile number rule are constants in the code) |
    | Migrations | `database/migrations/` |
    | Seeders | `database/seeders/` (`Database\Seeders`) |
 
 2. **Adds the packages the code uses** to your `composer.json` (`composer require` of `spatie/laravel-permission`, `laravel/ui`, `yajra/laravel-datatables-oracle`, `pragmarx/google2fa-laravel`, `bacon/bacon-qr-code`). If composer can't run, install prints the command to run yourself.
 3. **Runs the migrations** (`php artisan migrate`).
-4. **Seeds** the roles, permissions, default settings and the default admin user.
+4. **Seeds** the roles, permissions, default settings and the default admin user (`Database\Seeders\AccessControlSeeder`).
+5. **Removes the package** (`composer remove pinal-paramsoftware/laravel-rbac-suite`): all its code is in your project now. If composer can't run, install prints the command.
 
 Running it again is safe: files that already exist are skipped and the seeders do not create duplicate rows.
 
@@ -113,31 +114,25 @@ To replace the copied files with fresh package copies (this overwrites your chan
 php artisan rbac:install --force
 ```
 
-### 3. Remove the package (optional)
+### 3. The package removes itself
 
-All code is now in your project, so the package is no longer needed:
-
-```bash
-composer remove pinal-paramsoftware/laravel-rbac-suite
-```
-
-Keep it only if you want to run `rbac:install --force` again later.
+The last step of `rbac:install` runs `composer remove pinal-paramsoftware/laravel-rbac-suite`. Your project keeps only its own code. To install again later, `composer require` the package again.
 
 ---
 
 ## User Model Integration
 
-`rbac:install` replaces Laravel's default `app/Models/User.php` with this one (the `HasRbacUser` trait from `app/Traits/` plus the extra fields). Once your `User.php` uses `HasRbacUser`, install leaves it alone; `--force` replaces it again. If you use your own user model (`rbac-suite.user_model`), add the trait to it yourself:
+`rbac:install` replaces Laravel's default `app/Models/User.php` with this one (the `HasRoleAccess` trait from `app/Traits/` plus the extra fields). Once your `User.php` uses `HasRoleAccess`, install leaves it alone; `--force` replaces it again. If you keep your own `User.php`, add the trait to it yourself:
 
 ```php
 namespace App\Models;
 
-use App\Traits\HasRbacUser;
+use App\Traits\HasRoleAccess;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 
 class User extends Authenticatable
 {
-    use HasRbacUser;
+    use HasRoleAccess;
 
     protected $fillable = [
         'name',
@@ -156,10 +151,10 @@ class User extends Authenticatable
 All files below are already in your project after `php artisan rbac:install`. Edit them directly.
 
 ### 1. Customizing Controllers
-`php artisan rbac:install` copies the **full code** of every controller into `app/Http/Controllers/Rbac/` (the `Auth` controllers go into `app/Http/Controllers/Rbac/Auth/`). Only the namespace changes. `routes/web.php` points at these classes. Edit any method directly:
+`php artisan rbac:install` copies the **full code** of every controller into `app/Http/Controllers/` (the `Auth` controllers go into `app/Http/Controllers/Auth/`). Only the namespace changes. `routes/web.php` points at these classes. Edit any method directly:
 
 ```php
-namespace App\Http\Controllers\Rbac;
+namespace App\Http\Controllers;
 
 // ...
 
@@ -172,14 +167,14 @@ class DashboardController extends BaseController
 }
 ```
 
-Running `php artisan rbac:install` again never overwrites a controller you already have. `php artisan rbac:install --force` replaces them with fresh copies from the package (your edits are lost; the package must still be installed).
+Running `php artisan rbac:install` again never overwrites a controller you already have. `php artisan rbac:install --force` replaces them with fresh copies from the package (your edits are lost; `composer require` the package again first).
 
 ### 2. Customizing Routes
-All RBAC routes are in `routes/web.php`. Edit that file directly, and add your own routes to it as well.
+All routes are in `routes/web.php`. Edit that file directly, and add your own routes to it as well.
 
-`rbac:install` replaces the fresh Laravel `routes/web.php` (which only has the welcome page) with the package routes. Running install again never overwrites it once it has the RBAC routes, except with `--force`.
+`rbac:install` replaces the fresh Laravel `routes/web.php` (which only has the welcome page) with the package routes. Running install again never overwrites it once it has these routes, except with `--force`.
 
-**Home page after login:** after login, register, password reset, password confirm and email verify, and on `/`, users go to the route named in `routes.dashboard_route` in `config/rbac-suite.php` (default `dashboard`). To send them somewhere else, set it to another route name, for example `RBAC_DASHBOARD_ROUTE=orders.index` in `.env`.
+**Home page after login:** after login, register, password reset, password confirm and email verify, and on `/`, users go to `route('dashboard')`. To send them somewhere else, change `route('dashboard')` in those controllers.
 
 ### 3. Customizing Views
 
@@ -187,11 +182,13 @@ All RBAC routes are in `routes/web.php`. Edit that file directly, and add your o
 
 #### View Structure
 
-All 35 Blade templates go into standard Laravel subdirectories under `resources/views/`:
+All 36 Blade templates go into standard Laravel subdirectories under `resources/views/`:
 
 ```
 resources/views/
 ├── dashboard.blade.php                 # Administrative dashboard
+├── errors/
+│   └── 404.blade.php                   # Page not found (theme style)
 ├── auth/
 │   ├── login.blade.php                 # Login interface & captcha challenge
 │   ├── register.blade.php              # Self-service user registration
@@ -283,13 +280,13 @@ class TwilioOtpGateway implements OtpGateway
 }
 ```
 
-Then set it in `config/rbac-suite.php`:
+Then return it from `otpGateway()` in `app/Http/Controllers/Auth/LoginController.php`:
 
 ```php
-'gateways' => [
-    'sms' => App\Services\TwilioOtpGateway::class,
-    'whatsapp' => App\Services\WhatsAppOtpGatewayService::class,
-],
+protected function otpGateway(string $channel): OtpGateway
+{
+    return app($channel === 'whatsapp' ? WhatsAppOtpGatewayService::class : TwilioOtpGateway::class);
+}
 ```
 
 ---

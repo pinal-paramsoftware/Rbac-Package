@@ -812,6 +812,66 @@ The test run caught one more bug: new Spatie versions write `use Spatie\Permissi
 
 The repo suite passes (70 tests, 856 assertions, Laravel 13). Only the package was changed.
 ---
+### #41: The installed project was full of the package's name (🟠)
+
+**Problem:**
+- Controllers went into `app/Http/Controllers/Rbac/` (`App\Http\Controllers\Rbac`), not the normal `app/Http/Controllers/`.
+- Install copied `config/rbac-suite.php` and `App\Support\RbacSuite`. Every controller, model, migration and seeder asked them for values that never change in a project: the admin role name, the default role, the guard, the user model, the table names, the dashboard route, the mobile number rule and the OTP gateway classes.
+- Installed names still said "rbac": `HasRbacUser`, `RbacSuiteDatabaseSeeder`, `2026_01_01_000001_create_rbac_permissions_tables.php` (and 7 more), mailer `rbac_smtp`, route `rbac.root`, "Welcome to RBAC", `from_name` "RBAC Suite", comments in `routes/web.php`.
+- The package stayed in the project's `composer.json`; install only printed "you can remove the package".
+
+**What changed:**
+
+| File | Before | After |
+|---|---|---|
+| `src/Console/Commands/InstallCommand.php` | Controllers → `App\Http\Controllers\Rbac` in `app/Http/Controllers/Rbac`; copied `config/rbac-suite.php` and loaded it; seeded `RbacSuiteDatabaseSeeder`; read user model / guard / admin role from the config; printed "You can remove the package" | Controllers → `App\Http\Controllers` in `app/Http/Controllers`; no config load; seeds `AccessControlSeeder`; constants `USER_MODEL`, `ADMIN_ROLE`, `SEEDER`, `PACKAGE_NAME`; new last step `removePackage()` runs `composer remove pinal-paramsoftware/laravel-rbac-suite` when the project requires it (prints the command if composer fails); messages without "RBAC" |
+| `config/rbac-suite.php`, `src/Support/RbacSuite.php` | Config file + helper with `userModel()`, `guard()`, `dashboardUrl()`, `otpGateway()`, `adminRoleName()`, `isAdmin()` | Deleted |
+| `src/Models/Role.php` | `config('rbac-suite.roles.admin_name', 'Admin')` | `public const ADMIN = 'Admin'`, `public const USER = 'User'`; every controller, seeder, model and view uses `Role::ADMIN` / `Role::USER` |
+| 6 models (`AuthSetting`, `PasswordRule`, `AuthProviderSetting`, `EmailLoginOtp`, `UserTwoFactor`, `UserDevice`) | `getTable()` read `rbac-suite.tables.*`; relations used `RbacSuite::userModel()` | `protected $table = '...'`; `belongsTo(User::class)` |
+| All controllers | `RbacSuite::userModel()::find(...)`, `RbacSuite::dashboardUrl()`, `config('rbac-suite.guard')`, `config('rbac-suite.mobile_number_regex')` | `User::find(...)`, `route('dashboard')`, `'web'`, `MOBILE_NUMBER_REGEX` constant (Login, Register, User controllers) |
+| `src/Http/Controllers/Auth/LoginController.php` | `RbacSuite::otpGateway('sms')` read `rbac-suite.gateways` | `$this->otpGateway('sms')`: a protected method returning `MobileOtpSmsGatewayService` / `WhatsAppOtpGatewayService`; override it to use your own provider |
+| Migrations 000002, 000006–000008 | `getUsersTable()` asked the user model / config | `return 'users';` |
+| Migration file names | `create_rbac_permissions_tables`, `add_rbac_columns_to_users_table`, `create_rbac_*_table` | `create_permission_tables`, `add_access_columns_to_users_table`, `create_*_table` |
+| `src/Traits/HasRbacUser.php` | `trait HasRbacUser` (`initializeHasRbacUser`, `bootHasRbacUser`) | `src/Traits/HasRoleAccess.php`, `trait HasRoleAccess`; `stubs/User.php` uses it |
+| `database/seeders/RbacSuiteDatabaseSeeder.php` | `RbacSuiteDatabaseSeeder` | `AccessControlSeeder.php` |
+| `src/Support/EmailOtpSmtpSettings.php` | `MAILER = 'rbac_smtp'` | `MAILER = 'otp_smtp'` |
+| `routes/web.php` | `->name('rbac.root')`; comments "RBAC Suite", "app/Http/Controllers/Rbac" | `->name('root')`; plain comments |
+| Views `dashboard`, `layouts/footer`, `layouts/title-meta`, `roles/index`, `roles/edit` | "Welcome to RBAC", `config('rbac-suite.brand.name', 'RBAC Suite')`, admin name from config | `config('app.name')`, `Role::ADMIN` |
+| `DefaultAuthProviderSettingsSeeder` | `'from_name' => 'RBAC Suite'` | `'from_name' => config('app.name')` |
+| `src/Contracts/OtpGateway.php`, `RbacSuiteServiceProvider` docblocks | "set the class in rbac-suite.gateways", "it can be removed" | "return your class from `LoginController::otpGateway()`", "then removes this package" |
+| `tests/` (existing files only) | Loaded `config/rbac-suite.php`; read `rbac-suite.user_model`; expected `app/Http/Controllers/Rbac/...` and "Welcome to RBAC" | Use `App\Models\User`, `app/Http/Controllers/...`, the app name; install test checks no `Rbac` folder, no `RbacSuite.php`, no `rbac-suite.php`, and that `composer remove` ran |
+
+Not renamed on purpose: the `rbac:install` command and `RbacSuiteServiceProvider`. They are package-only and are not copied into the project, and they go away with the package.
+
+**Checked:**
+- `php -l` on every changed file: no errors.
+- Repo suite (isolated copy): **71 tests, 852 assertions, OK** (Laravel 13).
+- Fresh Testbench install dumped to the scratchpad: controllers are in `app/Http/Controllers` and `app/Http/Controllers/Auth`; `grep -ri rbac` over `app`, `config`, `database`, `resources/views` and `routes` finds nothing; the migrations are `create_permission_tables` ... `create_user_devices_table`; the seeder is `AccessControlSeeder`.
+
+Only the package was changed.
+---
+### #42: No themed 404 page (🟡)
+
+**Problem:**
+- RABC-laravel shows a 404 page in the theme (image, "Sorry, page not found", button back to the dashboard). An installed project showed Laravel's plain 404 page.
+- The RABC page could not be copied as it was: it links to `route('home')`, which the package does not have, and has placeholder text ("It will be as simple as Occidental").
+
+**What changed:**
+
+| File | Before | After |
+|---|---|---|
+| `resources/views/errors/404.blade.php` (new) | No file: Laravel's default 404 | The RABC page, extending `layouts.master-without-nav`; button goes to `route('dashboard')`; real text "The page you are looking for does not exist or has been moved." |
+| `resources/assets/images/404-error.png` (new) | Missing | Copied from RABC-laravel (135 KB); install copies it to `public/assets/images/` |
+| `README.md` | "All 35 Blade templates" | 36, with `errors/404.blade.php` in the tree |
+
+Everything else that is only in RABC-laravel was checked and left out on purpose: `/clear` (clears caches without login), `/index/{locale}` + `Localization` middleware (not registered), `/formsubmit` (theme demo), `HomeController::changePassword` (not used by any page), `RoleMaster` (its controller does not exist), the Laravel 10 middleware and providers (not loaded by Laravel 11+), the demo layouts, `UserTwoFactorSeeder` and `DummyUserSeeder` (demo data). The database the migrations build is the same as RABC-laravel's (checked table by table on SQLite).
+
+**Checked:**
+- Fresh install: `GET /does-not-exist` returns 404 with "Sorry, page not found" and the image `assets/images/404-error.png` exists.
+- Repo suite passes.
+
+Only the package was changed.
+---
 
 ## Testing in a fresh Laravel project
 
@@ -822,7 +882,7 @@ Add any new problem you find to section H below, with the steps to reproduce it.
 - [ ] Set the database in `.env`
 - [ ] `composer require pinal-paramsoftware/laravel-rbac-suite` (or a local path repository)
 - [ ] `php artisan rbac:install`: no errors or warnings
-- [ ] Add `HasRbacUser` to `app/Models/User.php`
+- [ ] `app/Models/User.php` uses `HasRoleAccess` and the package is gone from `composer.json`
 - [ ] `php artisan route:list`: no duplicate or broken routes
 - [ ] `php artisan optimize` and `php artisan route:cache`: no errors
 - [ ] Run the install a second time: nothing breaks and no duplicate rows appear
@@ -892,3 +952,5 @@ Found by running the RABC-laravel test suite against the package code (branch `v
 | 38 | 🟡 | ✅ | The SMS and WhatsApp gateways are resolved with `app(ConcreteClass::class)`, with no interface or config key. A project can only swap the provider by binding over the package's class, and that isn't documented. | `LoginController.php:1660`, `:1684` |
 | 39 | 🟡 | ✅ | `EmailOtpSmtpSettings::resolve()` runs `Schema::hasTable` plus 5 `Schema::hasColumn` calls on every call (each login and each settings page) to support old column names. | `src/Support/EmailOtpSmtpSettings.php:36-53` |
 | 40 | 🔴 | ✅ | **The installed project still depends on the package.** `rbac:install` copied the controllers and models, but they extended and imported `Parth\LaravelRbacSuite\...` classes (services, support classes, traits, the `RbacSuite` facade), the views called `rbac_view_name()` / `rbac_asset()` from `src/helpers.php`, the assets were under `public/vendor/rbac-suite`, and Spatie used the package `Role`/`Permission`. `composer remove` breaks the app. | Install, then search `app/`, `routes/` and `resources/views/` for `Parth\`: many hits. `composer remove` the package: every page fails with "Class not found" or "Call to undefined function rbac_asset()". |
+| 41 | 🟠 | ✅ | **The installed project is still full of the package's name.** After install there is an `app/Http/Controllers/Rbac/` folder, `config/rbac-suite.php`, `App\Support\RbacSuite`, `HasRbacUser`, `RbacSuiteDatabaseSeeder`, `create_rbac_*` migrations, an `rbac_smtp` mailer, an `rbac.root` route and "Welcome to RBAC" on the dashboard. The package also stays in `composer.json` until you remove it yourself. A project made from it does not look like a normal project (RABC-laravel). | Install, then `grep -ri rbac app config database resources/views routes`: many hits. `composer.json` still requires the package. |
+| 42 | 🟡 | ✅ | A wrong URL shows Laravel's plain 404 page instead of a page in the theme. RABC-laravel has `errors/404.blade.php`; the package does not, and the `404-error.png` image was not in the package assets. | Install, open `/does-not-exist`: Laravel's default "404 Not Found" page. |

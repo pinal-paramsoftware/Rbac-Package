@@ -8,7 +8,7 @@ use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
-use Parth\LaravelRbacSuite\Database\Seeders\RbacSuiteDatabaseSeeder;
+use Parth\LaravelRbacSuite\Database\Seeders\AccessControlSeeder;
 use Parth\LaravelRbacSuite\Models\AuthProviderSetting;
 use Parth\LaravelRbacSuite\Models\AuthSetting;
 use Parth\LaravelRbacSuite\Models\PasswordRule;
@@ -78,8 +78,8 @@ class MigrationsAndSeedersTest extends TestCase
 
     public function test_migrations_rollback_safely(): void
     {
-        $authSettingsMigration = require dirname(__DIR__, 2).'/database/migrations/2026_01_01_000003_create_rbac_authentication_settings_table.php';
-        $passwordRulesMigration = require dirname(__DIR__, 2).'/database/migrations/2026_01_01_000004_create_rbac_password_rules_table.php';
+        $authSettingsMigration = require dirname(__DIR__, 2).'/database/migrations/2026_01_01_000003_create_authentication_settings_table.php';
+        $passwordRulesMigration = require dirname(__DIR__, 2).'/database/migrations/2026_01_01_000004_create_password_rules_table.php';
 
         // Down drops the tables
         $authSettingsMigration->down();
@@ -98,7 +98,7 @@ class MigrationsAndSeedersTest extends TestCase
 
     public function test_rbac_suite_database_seeder_populates_all_defaults(): void
     {
-        $this->seed(RbacSuiteDatabaseSeeder::class);
+        $this->seed(AccessControlSeeder::class);
 
         // 1. Roles & Permissions verification
         $adminRole = Role::where('name', 'Admin')->first();
@@ -144,7 +144,7 @@ class MigrationsAndSeedersTest extends TestCase
     public function test_seeders_are_idempotent_and_preserve_customized_values(): void
     {
         // First run
-        $this->seed(RbacSuiteDatabaseSeeder::class);
+        $this->seed(AccessControlSeeder::class);
 
         // Customize some values
         $emailSetting = AuthSetting::where('auth_code', AuthSetting::CODE_EMAIL_OTP)->first();
@@ -165,7 +165,7 @@ class MigrationsAndSeedersTest extends TestCase
         ]);
 
         // Re-run the master seeder
-        $this->seed(RbacSuiteDatabaseSeeder::class);
+        $this->seed(AccessControlSeeder::class);
 
         // Verify no duplicate records were created
         $this->assertEquals(7, AuthSetting::count(), 'Auth settings count must remain 7 without duplicates');

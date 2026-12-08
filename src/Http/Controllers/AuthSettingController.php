@@ -25,7 +25,7 @@ use Parth\LaravelRbacSuite\Support\MobileOtpSmsSettings;
 use Parth\LaravelRbacSuite\Support\WhatsAppGatewaySettings;
 use Parth\LaravelRbacSuite\Support\WhatsAppOtpConfiguration;
 use PragmaRX\Google2FA\Google2FA;
-use Parth\LaravelRbacSuite\Support\RbacSuite;
+use App\Models\User;
 
 class AuthSettingController extends BaseController
 {
@@ -651,7 +651,7 @@ class AuthSettingController extends BaseController
             'google2fa_enabled' => (bool) ($twoFactorProfile?->is_enabled ?? false),
             'has_secret' => $secret !== '',
             'has_google2fa_secret' => $secret !== '',
-            'totalUsers' => RbacSuite::userModel()::query()->count(),
+            'totalUsers' => User::query()->count(),
             'configuredUsers' => UserTwoFactor::query()->where('is_enabled', 1)->count(),
             'activeRows' => UserTwoFactor::query()->where('is_active', 1)->count(),
         ]);
@@ -1013,7 +1013,7 @@ class AuthSettingController extends BaseController
     {
         $now = Carbon::now();
 
-        RbacSuite::userModel()::query()
+        User::query()
             ->select('id')
             ->orderBy('id')
             ->chunk(200, function ($users) use ($isEnabled, $now): void {
@@ -1038,7 +1038,7 @@ class AuthSettingController extends BaseController
 
         $targetUserId = Auth::id();
         if (! $targetUserId) {
-            $targetUserId = (int) RbacSuite::userModel()::query()->orderBy('id')->value('id');
+            $targetUserId = (int) User::query()->orderBy('id')->value('id');
         }
 
         if ($targetUserId <= 0) {
@@ -1269,7 +1269,7 @@ class AuthSettingController extends BaseController
     {
         $search = trim((string) $request->query('search', ''));
 
-        $query = RbacSuite::userModel()::query()
+        $query = User::query()
             ->select(['id', 'name', 'email', 'mobile_number'])
             ->with(['devices' => function ($q) {
                 $q->orderByDesc('updated_at');
@@ -1285,7 +1285,7 @@ class AuthSettingController extends BaseController
 
         $users = $query->orderBy('name')->get();
 
-        $totalUsers = RbacSuite::userModel()::query()->count();
+        $totalUsers = User::query()->count();
         $configuredUsers = UserDevice::query()
             ->whereNotNull('device_mac')
             ->where('device_mac', '!=', '')
@@ -1361,7 +1361,7 @@ class AuthSettingController extends BaseController
         }
 
         $normalizedMac = $this->deviceAuthorizationService->normalizeMac($rawMac);
-        $user = RbacSuite::userModel()::findOrFail($validated['user_id']);
+        $user = User::findOrFail($validated['user_id']);
 
         // Check for duplicate MAC assignment to another user
         $cleanMacDigits = strtoupper((string) preg_replace('/[^0-9A-Fa-f]/', '', $normalizedMac));
@@ -1468,7 +1468,7 @@ class AuthSettingController extends BaseController
             'user_id.exists' => 'The selected user does not exist.',
         ]);
 
-        $user = RbacSuite::userModel()::findOrFail($validated['user_id']);
+        $user = User::findOrFail($validated['user_id']);
 
         $device = null;
         if (! empty($validated['device_id'])) {

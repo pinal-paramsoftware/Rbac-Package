@@ -62,7 +62,7 @@ class RoleController extends BaseController
         try {
             $role = Role::create([
                 'name' => trim((string) $request->name),
-                'guard_name' => config('rbac-suite.guard', 'web'),
+                'guard_name' => 'web',
             ]);
             $role->syncPermissions($request->permissions);
 
@@ -142,7 +142,7 @@ class RoleController extends BaseController
     {
         $roleId = $this->resolveEncryptedId($id, 'role');
         $role = Role::findOrFail($roleId);
-        $adminRoleName = config('rbac-suite.roles.admin_name', 'Admin');
+        $adminRoleName = Role::ADMIN;
 
         $request->validate([
             'name' => 'required|unique:roles,name,'.$role->id,
@@ -213,7 +213,7 @@ class RoleController extends BaseController
     {
         $roleId = $this->resolveEncryptedId($id, 'role');
         $role = Role::find($roleId);
-        $adminRoleName = config('rbac-suite.roles.admin_name', 'Admin');
+        $adminRoleName = Role::ADMIN;
 
         if (! $role) {
             if ($request->ajax() || $request->wantsJson()) {

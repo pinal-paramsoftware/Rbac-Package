@@ -6,7 +6,6 @@ use Illuminate\Foundation\Auth\VerifiesEmails;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
-use Parth\LaravelRbacSuite\Support\RbacSuite;
 use Parth\LaravelRbacSuite\Http\Controllers\BaseController;
 
 class VerificationController extends BaseController
@@ -18,7 +17,7 @@ class VerificationController extends BaseController
      */
     public function redirectTo(): string
     {
-        return RbacSuite::dashboardUrl();
+        return route('dashboard');
     }
 
     /**

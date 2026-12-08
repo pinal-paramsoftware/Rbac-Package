@@ -3,7 +3,6 @@
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Support\Facades\Schema;
-use Parth\LaravelRbacSuite\Support\RbacSuite;
 
 return new class extends Migration
 {
@@ -12,7 +11,7 @@ return new class extends Migration
      */
     protected function getTableName(): string
     {
-        return config('rbac-suite.tables.user_devices', 'user_devices');
+        return 'user_devices';
     }
 
     /**
@@ -20,12 +19,7 @@ return new class extends Migration
      */
     protected function getUsersTable(): string
     {
-        $userModel = RbacSuite::userModel();
-        if ($userModel && class_exists($userModel)) {
-            return (new $userModel)->getTable();
-        }
-
-        return config('rbac-suite.tables.users', 'users');
+        return 'users';
     }
 
     /**

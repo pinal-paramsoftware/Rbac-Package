@@ -21,7 +21,10 @@ use Parth\LaravelRbacSuite\Http\Controllers\BaseController;
 use Parth\LaravelRbacSuite\Models\AuthSetting;
 use Parth\LaravelRbacSuite\Models\EmailLoginOtp;
 use Parth\LaravelRbacSuite\Models\UserTwoFactor;
+use Parth\LaravelRbacSuite\Contracts\OtpGateway;
 use Parth\LaravelRbacSuite\Services\DeviceAuthorizationService;
+use Parth\LaravelRbacSuite\Services\MobileOtpSmsGatewayService;
+use Parth\LaravelRbacSuite\Services\WhatsAppOtpGatewayService;
 use Parth\LaravelRbacSuite\Support\CaptchaConfiguration;
 use Parth\LaravelRbacSuite\Support\CaptchaSettings;
 use Parth\LaravelRbacSuite\Support\EmailOtpMailConfiguration;
@@ -29,11 +32,14 @@ use Parth\LaravelRbacSuite\Support\EmailOtpSmtpSettings;
 use Parth\LaravelRbacSuite\Support\MobileOtpSmsConfiguration;
 use Parth\LaravelRbacSuite\Support\WhatsAppOtpConfiguration;
 use PragmaRX\Google2FA\Google2FA;
-use Parth\LaravelRbacSuite\Support\RbacSuite;
+use App\Models\User;
 
 class LoginController extends BaseController
 {
     use AuthenticatesUsers;
+
+    // Valid mobile number: optional +, then 8 to 15 digits, not starting with 0
+    protected const MOBILE_NUMBER_REGEX = '/^\+?[1-9]\d{7,14}$/';
 
     protected const CAPTCHA_SESSION_KEY = 'captcha_challenge';
 
@@ -207,7 +213,7 @@ class LoginController extends BaseController
 
     protected function attemptLogin(Request $request)
     {
-        $user = RbacSuite::userModel()::where($this->username(), $request->input($this->username()))->first();
+        $user = User::where($this->username(), $request->input($this->username()))->first();
 
         if ($user && Hash::check((string) $request->input('password'), $user->password)) {
             if (! $user->is_active) {
@@ -1066,7 +1072,7 @@ class LoginController extends BaseController
         }
 
         $userId = session('otp_user_id');
-        $user = RbacSuite::userModel()::find($userId);
+        $user = User::find($userId);
         if (! $user || ! $user->is_active) {
             Auth::logout();
             $this->clearAuthSession();
@@ -1163,7 +1169,7 @@ class LoginController extends BaseController
         }
 
         $userId = session('otp_user_id');
-        $user = RbacSuite::userModel()::find($userId);
+        $user = User::find($userId);
         if (! $user || ! $user->is_active) {
             Auth::logout();
             $this->clearAuthSession();
@@ -1560,7 +1566,7 @@ class LoginController extends BaseController
             ];
         }
 
-        if (! preg_match(config('rbac-suite.mobile_number_regex'), $mobileNumber)) {
+        if (! preg_match(static::MOBILE_NUMBER_REGEX, $mobileNumber)) {
             return [
                 'valid' => false,
                 'message' => 'Registered mobile number format is invalid.',
@@ -1598,7 +1604,7 @@ class LoginController extends BaseController
             ];
         }
 
-        if (! preg_match(config('rbac-suite.mobile_number_regex'), $mobileNumber)) {
+        if (! preg_match(static::MOBILE_NUMBER_REGEX, $mobileNumber)) {
             return [
                 'valid' => false,
                 'message' => 'Registered mobile number format is invalid.',
@@ -1636,7 +1642,7 @@ class LoginController extends BaseController
             ];
         }
 
-        $result = RbacSuite::otpGateway('sms')->sendOtp($mobileNumber, $otp);
+        $result = $this->otpGateway('sms')->sendOtp($mobileNumber, $otp);
         if (! $result['success']) {
             Log::warning('Failed to send mobile OTP through gateway', [
                 'user_id' => $user->id,
@@ -1660,7 +1666,7 @@ class LoginController extends BaseController
             ];
         }
 
-        $result = RbacSuite::otpGateway('whatsapp')->sendOtp($mobileNumber, $otp);
+        $result = $this->otpGateway('whatsapp')->sendOtp($mobileNumber, $otp);
         if (! $result['success']) {
             Log::warning('Failed to send WhatsApp OTP through gateway', [
                 'user_id' => $user->id,
@@ -1678,7 +1684,7 @@ class LoginController extends BaseController
             return null;
         }
 
-        $user = RbacSuite::userModel()::find($userId);
+        $user = User::find($userId);
         if (! $user || ! $user->is_active) {
             $this->clearAuthSession();
             Session::flash('error', 'Your account is inactive. Please contact the administrator.');
@@ -1758,7 +1764,7 @@ class LoginController extends BaseController
             return redirect()->route('twofa.form');
         }
 
-        $user = RbacSuite::userModel()::find($userId);
+        $user = User::find($userId);
         if (! $user || ! $user->is_active) {
             Auth::logout();
             $this->clearAuthSession();
@@ -1781,7 +1787,7 @@ class LoginController extends BaseController
             session()->forget('url.intended');
         }
 
-        return redirect()->intended(RbacSuite::dashboardUrl());
+        return redirect()->intended(route('dashboard'));
     }
 
     protected function getAuthSetting(string $authCode): ?AuthSetting
@@ -1901,5 +1907,13 @@ class LoginController extends BaseController
         ]);
 
         return redirect()->route('login');
+    }
+
+    /**
+     * The service that sends the OTP for a channel ('sms' or 'whatsapp').
+     */
+    protected function otpGateway(string $channel): OtpGateway
+    {
+        return app($channel === 'whatsapp' ? WhatsAppOtpGatewayService::class : MobileOtpSmsGatewayService::class);
     }
 }

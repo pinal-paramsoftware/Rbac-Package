@@ -9,8 +9,8 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
 use Parth\LaravelRbacSuite\Models\Permission;
 use Parth\LaravelRbacSuite\Models\Role;
-use Parth\LaravelRbacSuite\Support\RbacSuite;
 use Spatie\Permission\PermissionRegistrar;
+use App\Models\User;
 
 class DefaultAdminUserSeeder extends Seeder
 {
@@ -19,8 +19,8 @@ class DefaultAdminUserSeeder extends Seeder
      */
     public function run(): void
     {
-        $guard = config('rbac-suite.guard') ?: config('auth.defaults.guard', 'web');
-        $adminRoleName = config('rbac-suite.roles.admin_name', 'Admin');
+        $guard = 'web';
+        $adminRoleName = Role::ADMIN;
         $roleClass = config('permission.models.role', Role::class);
         $permissionClass = config('permission.models.permission', Permission::class);
 
@@ -165,7 +165,7 @@ class DefaultAdminUserSeeder extends Seeder
     protected function resolveUserModelClass(): string
     {
         /** @var class-string<Model> $userClass */
-        $userClass = RbacSuite::userModel();
+        $userClass = User::class;
 
         return $userClass;
     }

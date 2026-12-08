@@ -5,7 +5,7 @@ namespace Parth\LaravelRbacSuite\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Parth\LaravelRbacSuite\Support\RbacSuite;
+use App\Models\User;
 
 class UserDevice extends Model
 {
@@ -18,16 +18,13 @@ class UserDevice extends Model
         'last_authenticated_at' => 'datetime',
     ];
 
-    public function getTable(): string
-    {
-        return config('rbac-suite.tables.user_devices', 'user_devices');
-    }
+    protected $table = 'user_devices';
 
     /**
      * The user that owns this authorized device.
      */
     public function user(): BelongsTo
     {
-        return $this->belongsTo(RbacSuite::userModel(), 'user_id');
+        return $this->belongsTo(User::class, 'user_id');
     }
 }

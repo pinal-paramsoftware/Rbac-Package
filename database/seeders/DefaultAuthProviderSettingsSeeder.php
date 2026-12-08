@@ -49,7 +49,7 @@ class DefaultAuthProviderSettingsSeeder extends Seeder
                 'username' => 'smtp_user',
                 'password' => 'smtp_password',
                 'from_address' => 'noreply@example.com',
-                'from_name' => 'RBAC Suite',
+                'from_name' => config('app.name'),
                 'verify_ssl' => false,
             ]
         );

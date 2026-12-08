@@ -20,18 +20,21 @@ use Parth\LaravelRbacSuite\Http\Controllers\BaseController;
 use Parth\LaravelRbacSuite\Models\AuthSetting;
 use Parth\LaravelRbacSuite\Models\PasswordRule;
 use Parth\LaravelRbacSuite\Models\Role;
-use Parth\LaravelRbacSuite\Support\RbacSuite;
+use App\Models\User;
 
 class RegisterController extends BaseController
 {
     use RegistersUsers;
+
+    // Valid mobile number: optional +, then 8 to 15 digits, not starting with 0
+    protected const MOBILE_NUMBER_REGEX = '/^\+?[1-9]\d{7,14}$/';
 
     /**
      * Where to redirect users after registration.
      */
     public function redirectTo(): string
     {
-        return RbacSuite::dashboardUrl();
+        return route('dashboard');
     }
 
     /**
@@ -171,7 +174,7 @@ class RegisterController extends BaseController
             $data['name'] = trim($data['name']);
         }
 
-        $userModel = RbacSuite::userModel();
+        $userModel = User::class;
 
         return Validator::make($data, [
             'name' => ['required', 'string', 'max:255'],
@@ -193,7 +196,7 @@ class RegisterController extends BaseController
             'mobile_number' => [
                 'required',
                 'string',
-                'regex:'.config('rbac-suite.mobile_number_regex'),
+                'regex:'.static::MOBILE_NUMBER_REGEX,
                 function ($attribute, $value, $fail) use ($userModel) {
                     if (! is_string($value) || trim($value) === '') {
                         return;
@@ -226,7 +229,7 @@ class RegisterController extends BaseController
     protected function create(array $data): Model
     {
         return DB::transaction(function () use ($data) {
-            $defaultRoleName = config('rbac-suite.roles.default_user_role', 'User');
+            $defaultRoleName = Role::USER;
             $role = Role::where('name', $defaultRoleName)->first()
                 ?? Role::where('name', 'user')->first()
                 ?? Role::where('name', 'User')->first();
@@ -235,7 +238,7 @@ class RegisterController extends BaseController
                 throw new \RuntimeException('Default user role is not configured.');
             }
 
-            $userModel = RbacSuite::userModel();
+            $userModel = User::class;
             $user = $userModel::create([
                 'name' => trim((string) $data['name']),
                 'email' => strtolower(trim((string) $data['email'])),

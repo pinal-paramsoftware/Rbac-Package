@@ -58,7 +58,7 @@ class PasswordSecurityTest extends TestCase
 
     public function test_password_reset_flow(): void
     {
-        $userModel = config('rbac-suite.user_model', 'App\\Models\\User');
+        $userModel = 'App\\Models\\User';
         $user = $userModel::create([
             'name' => 'Reset User',
             'email' => 'reset.user@example.com',

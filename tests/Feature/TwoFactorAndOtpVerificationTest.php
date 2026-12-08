@@ -57,7 +57,7 @@ class TwoFactorAndOtpVerificationTest extends TestCase
         ]);
         AuthSetting::where('auth_code', AuthSetting::CODE_CAPTCHA)->update(['is_enabled' => 0]);
 
-        $userModel = config('rbac-suite.user_model', 'App\\Models\\User');
+        $userModel = 'App\\Models\\User';
         $user = $userModel::create([
             'name' => 'OTP User',
             'email' => 'otp.user@example.com',
@@ -117,7 +117,7 @@ class TwoFactorAndOtpVerificationTest extends TestCase
         ]);
         AuthSetting::where('auth_code', AuthSetting::CODE_CAPTCHA)->update(['is_enabled' => 0]);
 
-        $userModel = config('rbac-suite.user_model', 'App\\Models\\User');
+        $userModel = 'App\\Models\\User';
         $user = $userModel::create([
             'name' => 'Limit User',
             'email' => 'limit.user@example.com',
@@ -158,7 +158,7 @@ class TwoFactorAndOtpVerificationTest extends TestCase
         ]);
         AuthSetting::where('auth_code', AuthSetting::CODE_CAPTCHA)->update(['is_enabled' => 0]);
 
-        $userModel = config('rbac-suite.user_model', 'App\\Models\\User');
+        $userModel = 'App\\Models\\User';
         $user = $userModel::create([
             'name' => '2FA User',
             'email' => '2fa.user@example.com',

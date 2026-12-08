@@ -10,8 +10,8 @@ If you upgrade an existing project instead, go through every item below.
 
 ### 1. Install and publishing
 - Use `php artisan rbac:install`. The old flags (`--with-migrations`, `--publish-*`, …) are gone; only `--force` is left.
-- There are no publish tags any more. `rbac:install` copies all code into your project with your namespaces: controllers into `app/Http/Controllers/Rbac/`, models into `app/Models/`, the contracts, rules, services, support classes and traits into `app/Contracts|Rules|Services|Support|Traits/`, the assets into `public/assets/` (was `public/vendor/rbac-suite/`). If you kept the old 13-line shell classes, replace them with the new copies.
-- After install nothing refers to the package, so you can run `composer remove pinal-paramsoftware/laravel-rbac-suite`. Install adds the packages the code needs (Spatie, laravel/ui, Yajra, google2fa, bacon-qr-code) to your `composer.json`.
+- There are no publish tags any more. `rbac:install` copies all code into your project with your namespaces: controllers into `app/Http/Controllers/` (was `app/Http/Controllers/Rbac/` before #41), models into `app/Models/`, the contracts, rules, services, support classes and traits into `app/Contracts|Rules|Services|Support|Traits/`, the assets into `public/assets/` (was `public/vendor/rbac-suite/`). If you kept the old 13-line shell classes, replace them with the new copies.
+- After install nothing refers to the package, and install runs `composer remove pinal-paramsoftware/laravel-rbac-suite` itself as the last step. Install adds the packages the code needs (Spatie, laravel/ui, Yajra, google2fa, bacon-qr-code) to your `composer.json`.
 - `config/permission.php` must point at `App\Models\Role` and `App\Models\Permission`; install does this when it publishes Spatie's config.
 
 ### 2. Routes
@@ -31,10 +31,26 @@ If you upgrade an existing project instead, go through every item below.
 - `POST master/user/{user}/restore` (`master.user.restore`) was removed. It always returned 404. Deleting a user is still a soft delete.
 
 ### 3. Config (`config/rbac-suite.php`)
-- Removed: `layout` and the whole `routes` block (`enabled`, `file`, `prefix`, `name_prefix`, `middleware`, `auth_middleware`, `redirect_root`); only `routes.dashboard_route` is left. To stop `/` redirecting, remove the `Route::get('/', …)` line from `routes/web.php`. To change middleware, edit the `Route::middleware(['auth'])` group in `routes/web.php`.
+The whole file is removed (#41): delete it from your project and see 3b for what replaces each value. Before that, these keys were already removed:
+- `layout` and the whole `routes` block (`enabled`, `file`, `prefix`, `name_prefix`, `middleware`, `auth_middleware`, `redirect_root`). To stop `/` redirecting, remove the `Route::get('/', …)` line from `routes/web.php`. To change middleware, edit the `Route::middleware(['auth'])` group in `routes/web.php`.
 - Also removed: the `controllers` and `models` lists, `assets_prefix` (`RBAC_ASSETS_PREFIX`) and `load_migrations`. The copied code uses its classes directly. The brand logos are now `/assets/images/...`.
-- New: `mobile_number_regex` and `gateways`.
-- The easiest way is to publish the new config with `--force` and add your values back.
+
+### 3b. No package names in the project (#41)
+- `config/rbac-suite.php` and `App\Support\RbacSuite` are gone. Use instead:
+
+  | Before | After |
+  |---|---|
+  | `config('rbac-suite.roles.admin_name')` / `RbacSuite::adminRoleName()` | `Role::ADMIN` (`'Admin'`) |
+  | `config('rbac-suite.roles.default_user_role')` | `Role::USER` (`'User'`) |
+  | `config('rbac-suite.guard')` / `RbacSuite::guard()` | `'web'` |
+  | `config('rbac-suite.user_model')` / `RbacSuite::userModel()` | `App\Models\User` |
+  | `RbacSuite::dashboardUrl()` / `routes.dashboard_route` | `route('dashboard')` |
+  | `config('rbac-suite.mobile_number_regex')` | `MOBILE_NUMBER_REGEX` constant in `LoginController`, `RegisterController`, `UserController` |
+  | `rbac-suite.gateways` / `RbacSuite::otpGateway()` | `LoginController::otpGateway()` |
+  | `config('rbac-suite.tables.*')` | `protected $table` in each model |
+  | `rbac-suite.brand.name` | `config('app.name')` |
+
+- Renamed: `HasRbacUser` → `HasRoleAccess` (update `app/Models/User.php`), `RbacSuiteDatabaseSeeder` → `AccessControlSeeder`, mailer `rbac_smtp` → `otp_smtp`, route name `rbac.root` → `root`, migrations `*_create_rbac_*` / `add_rbac_columns_to_users_table` → `*_create_*` / `add_access_columns_to_users_table` (on an existing database, rename the rows in the `migrations` table too).
 
 ### 4. Database
 Write your own migration for these changes, or start from a fresh database.

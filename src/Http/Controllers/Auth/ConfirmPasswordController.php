@@ -4,7 +4,6 @@ namespace Parth\LaravelRbacSuite\Http\Controllers\Auth;
 
 use Illuminate\Foundation\Auth\ConfirmsPasswords;
 use Illuminate\View\View;
-use Parth\LaravelRbacSuite\Support\RbacSuite;
 use Parth\LaravelRbacSuite\Http\Controllers\BaseController;
 
 class ConfirmPasswordController extends BaseController
@@ -16,7 +15,7 @@ class ConfirmPasswordController extends BaseController
      */
     public function redirectTo(): string
     {
-        return RbacSuite::dashboardUrl();
+        return route('dashboard');
     }
 
     /**

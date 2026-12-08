@@ -16,6 +16,8 @@ The numbers (#1, #2, …) point to the entries in [ISSUES.md](ISSUES.md).
 - Encrypted IDs no longer also accept plain numbers (#7).
 
 ### Changed
+- Nothing installed is named after the package (#41): controllers go to `App\Http\Controllers` (no `Rbac\` folder); there is no `config/rbac-suite.php` and no `RbacSuite` helper (the values are constants: `Role::ADMIN`, `Role::USER`, guard `web`, `MOBILE_NUMBER_REGEX`, `LoginController::otpGateway()`); `HasRbacUser` → `HasRoleAccess`, `RbacSuiteDatabaseSeeder` → `AccessControlSeeder`, the `create_rbac_*` migrations → `create_*`, the `rbac_smtp` mailer → `otp_smtp`, route `rbac.root` → `root`.
+- `rbac:install` removes the package at the end (`composer remove`) (#41).
 - One install command: `php artisan rbac:install` (only option: `--force`). It copies everything, migrates and seeds (#9, #11).
 - `rbac:install` copies **all** code into the project with the project's namespaces (`App\Http\Controllers\Rbac`, `App\Models`, `App\Contracts`, `App\Rules`, `App\Services`, `App\Support`, `App\Traits`, `Database\Seeders`), the assets into `public/assets/`, and points `config/permission.php` at `App\Models\Role` / `Permission`. Nothing in the project refers to the package afterwards, so it can be removed with `composer remove`, like Laravel Breeze. This replaces the `rbac-suite` publish tag (#40).
 - `RbacSuite` is a plain class with static methods (`Support\RbacSuite`, copied to `App\Support\RbacSuite`) instead of a facade (#40).
@@ -50,9 +52,11 @@ The numbers (#1, #2, …) point to the entries in [ISSUES.md](ISSUES.md).
 - `src/Support/SmsGatewaySettings.php` and the empty `stubs/controllers` and `stubs/models` (#12, #19).
 - `EmailOtpSmtpSettings::apply()` (use `mailer()` and `from()`), and the rule that refused the `log` / `array` mailers outside `APP_ENV=testing` (#36).
 - The `RbacSuite` facade and alias; the helpers `rbac_view()`, `rbac_view_name()`, `rbac_asset()`, `rbac_controller()`, `rbac_model()` and `src/helpers.php`; the `@rbacAsset` directive; `RbacViewResolver`, `RbacControllerResolver`, `RbacModelResolver`, `RbacAsset`; `SchemaTracker` and its manifest table; `stubs/seeders`; the `rbac-suite::` view namespace, the `rbac-suite` publish tag and the `rbac.*` middleware aliases; the config keys `controllers`, `models`, `assets_prefix` and `load_migrations` (#40).
+- `config/rbac-suite.php` and the `RbacSuite` helper class (`userModel()`, `guard()`, `dashboardUrl()`, `otpGateway()`, `adminRoleName()`, `isAdmin()`) (#41).
 - User restore: the `master.user.restore` route and `UserController::restore()`. Restore always returned 404. Delete is still a soft delete, and deleted users are hidden (#35).
 
 ### Added
+- A theme-style `errors/404.blade.php` page and its `404-error.png` image (#42).
 - A GitHub Actions workflow that runs the tests on PHP 8.2 / Laravel 11, PHP 8.3 / Laravel 12 and PHP 8.4 / Laravel 13 (#33).
 - `CHANGELOG.md` and `UPGRADE.md` (#33).
 - `rbac:install` runs `composer require` for the packages the copied code uses (Spatie, laravel/ui, Yajra, google2fa, bacon-qr-code), or prints the command if composer can't run (#40).

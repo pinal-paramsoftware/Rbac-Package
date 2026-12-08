@@ -18,11 +18,14 @@ use Parth\LaravelRbacSuite\Rules\ConfiguredPasswordRule;
 use Parth\LaravelRbacSuite\Models\Role;
 use Parth\LaravelRbacSuite\Traits\ResolvesEncryptedId;
 use Yajra\DataTables\Facades\DataTables;
-use Parth\LaravelRbacSuite\Support\RbacSuite;
+use App\Models\User;
 
 class UserController extends BaseController
 {
     use ResolvesEncryptedId;
+
+    // Valid mobile number: optional +, then 8 to 15 digits, not starting with 0
+    protected const MOBILE_NUMBER_REGEX = '/^\+?[1-9]\d{7,14}$/';
 
     /**
      * Display a listing of the users (Web view & Yajra DataTable AJAX).
@@ -30,7 +33,7 @@ class UserController extends BaseController
     public function index(Request $request): View|JsonResponse
     {
         if ($request->ajax()) {
-            $userClass = RbacSuite::userModel();
+            $userClass = User::class;
             // deleted (soft-deleted) users are left out by the SoftDeletes scope
             $users = $userClass::with('roles')
                 ->select(['id', 'name', 'email', 'mobile_number', 'is_active', 'created_at']);
@@ -173,14 +176,14 @@ class UserController extends BaseController
      */
     public function create(): View
     {
-        $userClass = RbacSuite::userModel();
+        $userClass = User::class;
         $user = new $userClass;
         $user->is_active = true;
         $roles = Role::orderBy('name')->get();
 
         // Only Admin can see the Admin role in the dropdown
         if (! auth()->user()->isAdmin()) {
-            $roles = $roles->reject(fn ($role) => strcasecmp($role->name, config('rbac-suite.roles.admin_name', 'Admin')) === 0);
+            $roles = $roles->reject(fn ($role) => strcasecmp($role->name, Role::ADMIN) === 0);
         }
         $isEdit = false;
         $selectedRole = '';
@@ -193,7 +196,7 @@ class UserController extends BaseController
      */
     public function store(Request $request): RedirectResponse|JsonResponse
     {
-        $userClass = RbacSuite::userModel();
+        $userClass = User::class;
         $userTable = (new $userClass)->getTable();
 
         $request->validate([
@@ -208,7 +211,7 @@ class UserController extends BaseController
             'mobile_number' => [
                 'nullable',
                 'string',
-                'regex:'.config('rbac-suite.mobile_number_regex'),
+                'regex:'.static::MOBILE_NUMBER_REGEX,
             ],
             'password' => PasswordRule::getValidationRules(true),
             'role' => ['required', 'string', 'exists:roles,name'],
@@ -223,7 +226,7 @@ class UserController extends BaseController
         ]);
 
         // Only Admin can make a new Admin user
-        if (! auth()->user()->isAdmin() && strcasecmp($request->input('role'), config('rbac-suite.roles.admin_name', 'Admin')) === 0) {
+        if (! auth()->user()->isAdmin() && strcasecmp($request->input('role'), Role::ADMIN) === 0) {
             throw ValidationException::withMessages(['role' => 'Only Admin can assign the Admin role.']);
         }
 
@@ -279,7 +282,7 @@ class UserController extends BaseController
     public function show(Request $request, string|int $id): JsonResponse|View
     {
         $userId = $this->resolveEncryptedId($id, 'user');
-        $userClass = RbacSuite::userModel();
+        $userClass = User::class;
 
         $user = $userClass::with(['roles', 'creator', 'updater', 'passwordUpdater'])
             ->findOrFail($userId);
@@ -321,7 +324,7 @@ class UserController extends BaseController
     public function edit(string|int $id): View
     {
         $userId = $this->resolveEncryptedId($id, 'user');
-        $userClass = RbacSuite::userModel();
+        $userClass = User::class;
         $user = $userClass::with('roles')->findOrFail($userId);
         // Only Admin can change an Admin account
         if ($user->isAdmin() && ! auth()->user()->isAdmin()) {
@@ -332,7 +335,7 @@ class UserController extends BaseController
 
         // Only Admin can see the Admin role in the dropdown
         if (! auth()->user()->isAdmin()) {
-            $roles = $roles->reject(fn ($role) => strcasecmp($role->name, config('rbac-suite.roles.admin_name', 'Admin')) === 0);
+            $roles = $roles->reject(fn ($role) => strcasecmp($role->name, Role::ADMIN) === 0);
         }
 
         $isEdit = true;
@@ -347,7 +350,7 @@ class UserController extends BaseController
     public function update(Request $request, string|int $id): RedirectResponse|JsonResponse
     {
         $userId = $this->resolveEncryptedId($id, 'user');
-        $userClass = RbacSuite::userModel();
+        $userClass = User::class;
         $user = $userClass::with('roles')->findOrFail($userId);
         // Only Admin can change an Admin account
         if ($user->isAdmin() && ! auth()->user()->isAdmin()) {
@@ -369,7 +372,7 @@ class UserController extends BaseController
             'mobile_number' => [
                 'nullable',
                 'string',
-                'regex:'.config('rbac-suite.mobile_number_regex'),
+                'regex:'.static::MOBILE_NUMBER_REGEX,
             ],
             'is_active' => ['nullable', 'boolean'],
             'address' => ['nullable', 'string', 'max:500'],
@@ -381,7 +384,7 @@ class UserController extends BaseController
         }
 
         // Only Admin can make another user Admin
-        if (! auth()->user()->isAdmin() && strcasecmp((string) $request->input('role'), config('rbac-suite.roles.admin_name', 'Admin')) === 0) {
+        if (! auth()->user()->isAdmin() && strcasecmp((string) $request->input('role'), Role::ADMIN) === 0) {
             throw ValidationException::withMessages(['role' => 'Only Admin can assign the Admin role.']);
         }
 
@@ -462,7 +465,7 @@ class UserController extends BaseController
     public function destroy(Request $request, string|int $id): RedirectResponse|JsonResponse
     {
         $userId = $this->resolveEncryptedId($id, 'user');
-        $userClass = RbacSuite::userModel();
+        $userClass = User::class;
         $user = $userClass::findOrFail($userId);
 
         if (auth()->check() && (int) auth()->id() === (int) $user->id) {
@@ -496,7 +499,7 @@ class UserController extends BaseController
     public function changePassword(Request $request, string|int $id): JsonResponse
     {
         $userId = $this->resolveEncryptedId($id, 'user');
-        $userClass = RbacSuite::userModel();
+        $userClass = User::class;
         $user = $userClass::findOrFail($userId);
 
         // Only Admin can change an Admin's password
@@ -545,7 +548,7 @@ class UserController extends BaseController
     public function toggleStatus(Request $request, string|int $id): JsonResponse
     {
         $userId = $this->resolveEncryptedId($id, 'user');
-        $userClass = RbacSuite::userModel();
+        $userClass = User::class;
         $user = $userClass::findOrFail($userId);
 
         if (! auth()->user()?->can('user-edit')) {

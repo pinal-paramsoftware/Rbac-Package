@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
-use Parth\LaravelRbacSuite\Database\Seeders\RbacSuiteDatabaseSeeder;
+use Parth\LaravelRbacSuite\Database\Seeders\AccessControlSeeder;
 use Parth\LaravelRbacSuite\Models\AuthSetting;
 use Parth\LaravelRbacSuite\Models\PasswordRule;
 use Parth\LaravelRbacSuite\Models\Role;
@@ -56,11 +56,8 @@ class PackageConsumerInstallationTest extends TestCase
 
     public function test_config_files_have_the_expected_defaults(): void
     {
-        // rbac:install copies these files into config/; the tests load the same files
-        $this->assertNotEmpty(config('rbac-suite.user_model'));
-        $this->assertEquals('web', config('rbac-suite.guard'));
-        $this->assertEquals('Admin', config('rbac-suite.roles.admin_name'));
-        $this->assertEquals('/assets/images/logo-dark.png', config('rbac-suite.brand.logo_dark'));
+        // rbac:install copies only config/auth-pipeline.php; the tests load the same file
+        $this->assertFileDoesNotExist(dirname(__DIR__, 2).'/config/rbac-suite.php');
 
         // Auth pipeline defaults
         $this->assertNotNull(config('auth-pipeline.stages.email_otp.expiry_minutes'));
@@ -116,7 +113,7 @@ class PackageConsumerInstallationTest extends TestCase
     public function test_isolated_database_seeding_and_role_provisioning(): void
     {
         // 1. Run package seeder
-        $this->seed(RbacSuiteDatabaseSeeder::class);
+        $this->seed(AccessControlSeeder::class);
 
         // 2. Verify roles created
         $adminRole = Role::where('name', 'Admin')->first();
@@ -126,7 +123,7 @@ class PackageConsumerInstallationTest extends TestCase
         $this->assertNotNull($userRole);
 
         // 3. Create consumer users
-        $userModel = config('rbac-suite.user_model', 'App\\Models\\User');
+        $userModel = 'App\\Models\\User';
 
         $adminUser = $userModel::create([
             'name' => 'First Host Admin',
@@ -171,7 +168,7 @@ class PackageConsumerInstallationTest extends TestCase
 
     public function test_auth_settings_and_password_rule_defaults_in_consumer_environment(): void
     {
-        $this->seed(RbacSuiteDatabaseSeeder::class);
+        $this->seed(AccessControlSeeder::class);
 
         // Verify all 7 authentication settings exist with expected defaults
         $captcha = AuthSetting::where('auth_code', AuthSetting::CODE_CAPTCHA)->first();
@@ -203,7 +200,7 @@ class PackageConsumerInstallationTest extends TestCase
         });
 
         // 2. Host app pre-existing column on users
-        $usersTable = config('rbac-suite.tables.users', 'users');
+        $usersTable = 'users';
         if (! Schema::hasColumn($usersTable, 'consumer_custom_field')) {
             Schema::table($usersTable, function ($table) {
                 $table->string('consumer_custom_field')->nullable();
@@ -211,8 +208,8 @@ class PackageConsumerInstallationTest extends TestCase
         }
 
         // Run rollback on permissions and users migrations
-        $permissionsMigration = require dirname(__DIR__, 2).'/database/migrations/2026_01_01_000001_create_rbac_permissions_tables.php';
-        $userColumnsMigration = require dirname(__DIR__, 2).'/database/migrations/2026_01_01_000002_add_rbac_columns_to_users_table.php';
+        $permissionsMigration = require dirname(__DIR__, 2).'/database/migrations/2026_01_01_000001_create_permission_tables.php';
+        $userColumnsMigration = require dirname(__DIR__, 2).'/database/migrations/2026_01_01_000002_add_access_columns_to_users_table.php';
 
         $permissionsMigration->down();
         $userColumnsMigration->down();

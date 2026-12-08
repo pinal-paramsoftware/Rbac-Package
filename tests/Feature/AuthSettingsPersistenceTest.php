@@ -41,7 +41,7 @@ class AuthSettingsPersistenceTest extends TestCase
         $this->seed(RolePermissionSeeder::class);
         $role = Role::where('name', 'Admin')->first();
 
-        $userModel = config('rbac-suite.user_model', 'App\\Models\\User');
+        $userModel = 'App\\Models\\User';
         $admin = $userModel::create([
             'name' => 'Admin User',
             'email' => 'admin.test@example.com',
@@ -84,7 +84,7 @@ class AuthSettingsPersistenceTest extends TestCase
         $this->seed(RolePermissionSeeder::class);
         $role = Role::where('name', 'Admin')->first();
 
-        $userModel = config('rbac-suite.user_model', 'App\\Models\\User');
+        $userModel = 'App\\Models\\User';
         $admin = $userModel::create([
             'name' => 'Admin User 2',
             'email' => 'admin2.test@example.com',

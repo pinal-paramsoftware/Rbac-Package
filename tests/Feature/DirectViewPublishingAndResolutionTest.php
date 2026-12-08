@@ -7,7 +7,7 @@ require_once __DIR__.'/../TestCase.php';
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\View;
-use Parth\LaravelRbacSuite\Database\Seeders\RbacSuiteDatabaseSeeder;
+use Parth\LaravelRbacSuite\Database\Seeders\AccessControlSeeder;
 use Parth\LaravelRbacSuite\Models\AuthSetting;
 use Parth\LaravelRbacSuite\Tests\TestCase;
 
@@ -39,8 +39,8 @@ class DirectViewPublishingAndResolutionTest extends TestCase
      */
     protected function authenticateAdmin(): void
     {
-        $this->seed(RbacSuiteDatabaseSeeder::class);
-        $userClass = config('rbac-suite.user_model', 'App\\Models\\User');
+        $this->seed(AccessControlSeeder::class);
+        $userClass = 'App\\Models\\User';
         $admin = $userClass::where('email', 'admin@gmail.com')->first();
         $this->actingAs($admin, 'web');
     }

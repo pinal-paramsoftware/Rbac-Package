@@ -30,7 +30,7 @@ class DeviceAuthorizationTest extends TestCase
     {
         AuthSetting::where('auth_code', AuthSetting::CODE_MAC_FUNCTIONALITY)->update(['is_enabled' => 1]);
 
-        $userModel = config('rbac-suite.user_model', 'App\\Models\\User');
+        $userModel = 'App\\Models\\User';
         $user = $userModel::create([
             'name' => 'Device User',
             'email' => 'device.user@example.com',
@@ -64,7 +64,7 @@ class DeviceAuthorizationTest extends TestCase
     {
         AuthSetting::where('auth_code', AuthSetting::CODE_MAC_FUNCTIONALITY)->update(['is_enabled' => 1]);
 
-        $userModel = config('rbac-suite.user_model', 'App\\Models\\User');
+        $userModel = 'App\\Models\\User';
         $user = $userModel::create([
             'name' => 'Device User 2',
             'email' => 'device.user2@example.com',
@@ -103,7 +103,7 @@ class DeviceAuthorizationTest extends TestCase
 
     public function test_device_revocation_and_reauthorization(): void
     {
-        $userModel = config('rbac-suite.user_model', 'App\\Models\\User');
+        $userModel = 'App\\Models\\User';
         $user = $userModel::create([
             'name' => 'Device User 3',
             'email' => 'device.user3@example.com',

@@ -34,10 +34,7 @@ class PasswordRule extends Model
         'rule_value' => 'integer',
     ];
 
-    public function getTable(): string
-    {
-        return config('rbac-suite.tables.password_rules', 'password_rules');
-    }
+    protected $table = 'password_rules';
 
     protected static function booted(): void
     {

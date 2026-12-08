@@ -10,7 +10,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
-use Parth\LaravelRbacSuite\Database\Seeders\RbacSuiteDatabaseSeeder;
+use Parth\LaravelRbacSuite\Database\Seeders\AccessControlSeeder;
 use Parth\LaravelRbacSuite\Http\Controllers\RootRedirectController;
 use Parth\LaravelRbacSuite\Models\AuthSetting;
 use Parth\LaravelRbacSuite\Models\Role;
@@ -38,7 +38,7 @@ class FirstRunLoginFlowTest extends TestCase
 
     public function test_default_admin_user_can_authenticate_with_default_credentials(): void
     {
-        $this->seed(RbacSuiteDatabaseSeeder::class);
+        $this->seed(AccessControlSeeder::class);
 
         /** @var User $admin */
         $admin = User::where('email', 'admin@gmail.com')->first();
@@ -60,7 +60,7 @@ class FirstRunLoginFlowTest extends TestCase
 
     public function test_authenticated_admin_visiting_root_url_redirects_or_loads_dashboard(): void
     {
-        $this->seed(RbacSuiteDatabaseSeeder::class);
+        $this->seed(AccessControlSeeder::class);
 
         /** @var User $admin */
         $admin = User::where('email', 'admin@gmail.com')->first();
@@ -73,8 +73,7 @@ class FirstRunLoginFlowTest extends TestCase
         $directResponse = $controller($request);
 
         $this->assertEquals(302, $directResponse->getStatusCode());
-        $expectedDashboard = config('rbac-suite.routes.dashboard_route', 'dashboard');
-        $this->assertEquals(route($expectedDashboard), $directResponse->headers->get('Location'));
+        $this->assertEquals(route('dashboard'), $directResponse->headers->get('Location'));
 
         // 2. HTTP Route verification
         $httpResponse = $this->actingAs($admin)->get('/');
@@ -86,7 +85,7 @@ class FirstRunLoginFlowTest extends TestCase
 
     public function test_admin_role_has_complete_catalogue_permissions_and_can_access_modules(): void
     {
-        $this->seed(RbacSuiteDatabaseSeeder::class);
+        $this->seed(AccessControlSeeder::class);
 
         /** @var Role $adminRole */
         $adminRole = Role::where('name', 'Admin')->first();
@@ -138,7 +137,7 @@ class FirstRunLoginFlowTest extends TestCase
 
     public function test_standard_user_does_not_receive_admin_permissions(): void
     {
-        $this->seed(RbacSuiteDatabaseSeeder::class);
+        $this->seed(AccessControlSeeder::class);
 
         $standardUser = User::create([
             'name' => 'Standard User',
@@ -187,7 +186,7 @@ class FirstRunLoginFlowTest extends TestCase
 
     public function test_logout_clears_session_and_redirects_to_login(): void
     {
-        $this->seed(RbacSuiteDatabaseSeeder::class);
+        $this->seed(AccessControlSeeder::class);
 
         /** @var User $admin */
         $admin = User::where('email', 'admin@gmail.com')->first();
@@ -209,7 +208,7 @@ class FirstRunLoginFlowTest extends TestCase
         $loginResponse->assertStatus(200);
 
         // 2. Authenticated user visits root -> loads dashboard or redirects cleanly
-        $this->seed(RbacSuiteDatabaseSeeder::class);
+        $this->seed(AccessControlSeeder::class);
         $admin = User::where('email', 'admin@gmail.com')->first();
 
         $authRootResponse = $this->actingAs($admin)->get('/');
@@ -217,7 +216,7 @@ class FirstRunLoginFlowTest extends TestCase
 
         $dashboardResponse = $this->actingAs($admin)->get(route('dashboard'));
         $dashboardResponse->assertStatus(200);
-        $dashboardResponse->assertSee('Welcome to RBAC');
+        $dashboardResponse->assertSee('Welcome to '.config('app.name'));
 
         // Verify auth settings remain accessible
         $settingsResponse = $this->actingAs($admin)->get(route('auth.settings'));

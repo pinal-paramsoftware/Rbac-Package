@@ -48,10 +48,7 @@ class AuthProviderSetting extends Model
         'password',
     ];
 
-    public function getTable(): string
-    {
-        return config('rbac-suite.tables.auth_provider_settings', 'auth_provider_settings');
-    }
+    protected $table = 'auth_provider_settings';
 
     public function getTokenAttribute(?string $value): ?string
     {

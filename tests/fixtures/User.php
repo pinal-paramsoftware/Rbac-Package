@@ -3,11 +3,11 @@
 namespace Parth\LaravelRbacSuite\Tests\Fixtures;
 
 use Illuminate\Foundation\Auth\User as Authenticatable;
-use Parth\LaravelRbacSuite\Traits\HasRbacUser;
+use Parth\LaravelRbacSuite\Traits\HasRoleAccess;
 
 class User extends Authenticatable
 {
-    use HasRbacUser;
+    use HasRoleAccess;
 
     protected $guarded = [];
 

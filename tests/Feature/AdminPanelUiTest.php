@@ -6,7 +6,7 @@ require_once __DIR__.'/../TestCase.php';
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
-use Parth\LaravelRbacSuite\Database\Seeders\RbacSuiteDatabaseSeeder;
+use Parth\LaravelRbacSuite\Database\Seeders\AccessControlSeeder;
 use Parth\LaravelRbacSuite\Models\Role;
 use Parth\LaravelRbacSuite\Tests\TestCase;
 
@@ -17,7 +17,7 @@ class AdminPanelUiTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
-        $this->seed(RbacSuiteDatabaseSeeder::class);
+        $this->seed(AccessControlSeeder::class);
     }
 
     public function test_bundled_layout_renders_default_minia_theme(): void
@@ -108,7 +108,7 @@ class AdminPanelUiTest extends TestCase
 
     protected function createAdminUser()
     {
-        $userModel = config('rbac-suite.user_model', 'App\\Models\\User');
+        $userModel = 'App\\Models\\User';
         $user = $userModel::firstOrCreate(
             ['email' => 'admin.test@example.com'],
             [
@@ -128,7 +128,7 @@ class AdminPanelUiTest extends TestCase
 
     protected function createStandardUser()
     {
-        $userModel = config('rbac-suite.user_model', 'App\\Models\\User');
+        $userModel = 'App\\Models\\User';
         $user = $userModel::firstOrCreate(
             ['email' => 'standard.test@example.com'],
             [

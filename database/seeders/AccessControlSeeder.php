@@ -4,7 +4,7 @@ namespace Parth\LaravelRbacSuite\Database\Seeders;
 
 use Illuminate\Database\Seeder;
 
-class RbacSuiteDatabaseSeeder extends Seeder
+class AccessControlSeeder extends Seeder
 {
     /**
      * Run all package database seeds.

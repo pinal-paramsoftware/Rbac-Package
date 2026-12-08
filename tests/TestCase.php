@@ -109,14 +109,14 @@ abstract class TestCase extends PackageBaseTestCase
         }
 
         $migrationFiles = [
-            '2026_01_01_000001_create_rbac_permissions_tables.php',
-            '2026_01_01_000002_add_rbac_columns_to_users_table.php',
-            '2026_01_01_000003_create_rbac_authentication_settings_table.php',
-            '2026_01_01_000004_create_rbac_password_rules_table.php',
-            '2026_01_01_000005_create_rbac_auth_provider_settings_table.php',
-            '2026_01_01_000006_create_rbac_email_login_otp_table.php',
-            '2026_01_01_000007_create_rbac_user_two_factor_table.php',
-            '2026_01_01_000008_create_rbac_user_devices_table.php',
+            '2026_01_01_000001_create_permission_tables.php',
+            '2026_01_01_000002_add_access_columns_to_users_table.php',
+            '2026_01_01_000003_create_authentication_settings_table.php',
+            '2026_01_01_000004_create_password_rules_table.php',
+            '2026_01_01_000005_create_auth_provider_settings_table.php',
+            '2026_01_01_000006_create_email_login_otp_table.php',
+            '2026_01_01_000007_create_user_two_factor_table.php',
+            '2026_01_01_000008_create_user_devices_table.php',
         ];
 
         foreach ($migrationFiles as $file) {
@@ -182,10 +182,8 @@ abstract class TestCase extends PackageBaseTestCase
         ]);
 
         // The package code runs here as it is (Parth\LaravelRbacSuite\...): load what rbac:install
-        // would copy into a project, the config files, the views and the Spatie models.
-        $app['config']->set('rbac-suite', require dirname(__DIR__).'/config/rbac-suite.php');
+        // would copy into a project, the config file, the views and the Spatie models.
         $app['config']->set('auth-pipeline', require dirname(__DIR__).'/config/auth-pipeline.php');
-        $app['config']->set('rbac-suite.user_model', 'App\\Models\\User');
         $app['config']->push('view.paths', dirname(__DIR__).'/resources/views');
         $app['config']->set('permission.models', [
             'role' => Role::class,

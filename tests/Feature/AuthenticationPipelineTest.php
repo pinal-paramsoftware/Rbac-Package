@@ -38,7 +38,7 @@ class AuthenticationPipelineTest extends TestCase
             AuthSetting::CODE_MAC_FUNCTIONALITY,
         ])->update(['is_enabled' => 0]);
 
-        $userModel = config('rbac-suite.user_model', 'App\\Models\\User');
+        $userModel = 'App\\Models\\User';
         $user = $userModel::create([
             'name' => 'John Doe',
             'email' => 'john.doe@example.com',
@@ -59,7 +59,7 @@ class AuthenticationPipelineTest extends TestCase
     {
         AuthSetting::where('auth_code', AuthSetting::CODE_CAPTCHA)->update(['is_enabled' => 0]);
 
-        $userModel = config('rbac-suite.user_model', 'App\\Models\\User');
+        $userModel = 'App\\Models\\User';
         $userModel::create([
             'name' => 'John Doe',
             'email' => 'john.doe@example.com',
@@ -81,7 +81,7 @@ class AuthenticationPipelineTest extends TestCase
     {
         AuthSetting::where('auth_code', AuthSetting::CODE_CAPTCHA)->update(['is_enabled' => 0]);
 
-        $userModel = config('rbac-suite.user_model', 'App\\Models\\User');
+        $userModel = 'App\\Models\\User';
         $userModel::create([
             'name' => 'Inactive User',
             'email' => 'inactive@example.com',
@@ -112,7 +112,7 @@ class AuthenticationPipelineTest extends TestCase
 
     public function test_logout_invalidates_session_and_clears_auth(): void
     {
-        $userModel = config('rbac-suite.user_model', 'App\\Models\\User');
+        $userModel = 'App\\Models\\User';
         $user = $userModel::create([
             'name' => 'Active User',
             'email' => 'active@example.com',

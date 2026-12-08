@@ -6,7 +6,6 @@ use Illuminate\Contracts\View\Factory;
 use Illuminate\Foundation\Auth\ResetsPasswords;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
-use Parth\LaravelRbacSuite\Support\RbacSuite;
 use Parth\LaravelRbacSuite\Http\Controllers\BaseController;
 use Parth\LaravelRbacSuite\Models\PasswordRule;
 
@@ -19,7 +18,7 @@ class ResetPasswordController extends BaseController
      */
     public function redirectTo(): string
     {
-        return RbacSuite::dashboardUrl();
+        return route('dashboard');
     }
 
     /**

@@ -9,8 +9,8 @@ use Parth\LaravelRbacSuite\Console\Commands\InstallCommand;
  * The package only gives you `php artisan rbac:install`.
  *
  * rbac:install copies every controller, model, view, route, config, migration and seeder
- * into your project with your own namespaces (App\..., Database\Seeders). After that your
- * project runs without this package, so it can be removed (like Laravel Breeze).
+ * into your project with your own namespaces (App\..., Database\Seeders), then removes
+ * this package: the project runs on its own code only (like Laravel Breeze).
  */
 class RbacSuiteServiceProvider extends ServiceProvider
 {

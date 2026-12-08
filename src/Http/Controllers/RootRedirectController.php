@@ -5,7 +5,6 @@ namespace Parth\LaravelRbacSuite\Http\Controllers;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
-use Parth\LaravelRbacSuite\Support\RbacSuite;
 
 class RootRedirectController extends BaseController
 {
@@ -14,10 +13,10 @@ class RootRedirectController extends BaseController
      */
     public function __invoke(Request $request): RedirectResponse
     {
-        if (! Auth::guard(config('rbac-suite.guard', 'web'))->check()) {
+        if (! Auth::guard('web')->check()) {
             return redirect()->route('login');
         }
 
-        return redirect()->to(RbacSuite::dashboardUrl());
+        return redirect()->to(route('dashboard'));
     }
 }

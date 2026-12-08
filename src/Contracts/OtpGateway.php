@@ -4,7 +4,7 @@ namespace Parth\LaravelRbacSuite\Contracts;
 
 /**
  * Sends a login OTP by SMS or WhatsApp. Implement this to use your own provider
- * and set the class in rbac-suite.gateways.
+ * and return your class from LoginController::otpGateway().
  */
 interface OtpGateway
 {

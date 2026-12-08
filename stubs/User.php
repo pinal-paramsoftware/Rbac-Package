@@ -2,14 +2,14 @@
 
 namespace App\Models;
 
-use App\Traits\HasRbacUser;
+use App\Traits\HasRoleAccess;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 
 class User extends Authenticatable
 {
-    use HasFactory, HasRbacUser, Notifiable;
+    use HasFactory, HasRoleAccess, Notifiable;
 
     /**
      * The attributes that are mass assignable.

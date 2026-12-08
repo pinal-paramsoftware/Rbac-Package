@@ -11,7 +11,7 @@ return new class extends Migration
      */
     protected function getTableName(): string
     {
-        return config('rbac-suite.tables.password_rules', 'password_rules');
+        return 'authentication_settings';
     }
 
     /**
@@ -24,11 +24,13 @@ return new class extends Migration
         if (! Schema::hasTable($tableName)) {
             Schema::create($tableName, function (Blueprint $table) {
                 $table->id();
-                $table->string('rule_code', 50)->unique();
-                $table->string('rule_name', 100);
+                $table->string('auth_code', 50)->unique();
+                $table->string('auth_name', 100);
                 $table->boolean('is_enabled')->default(1);
-                $table->integer('rule_value')->nullable();
-                $table->boolean('is_active')->default(1);
+                $table->integer('otp_attempt')->nullable();
+                $table->integer('otp_reset_time')->nullable();
+                $table->integer('otp_expiry_time')->nullable();
+                $table->boolean('is_active')->nullable()->default(1);
                 $table->timestamps();
             });
         }

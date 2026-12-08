@@ -8,7 +8,7 @@ use Parth\LaravelRbacSuite\Models\AuthProviderSetting;
 class EmailOtpSmtpSettings
 {
     /** Name of the mailer built from the SMTP settings saved on the settings page. */
-    public const MAILER = 'rbac_smtp';
+    public const MAILER = 'otp_smtp';
 
     /**
      * @return array{
@@ -73,7 +73,7 @@ class EmailOtpSmtpSettings
 
     /**
      * The mailer Email OTP and the test email are sent with:
-     * - SMTP saved on the settings page: the separate 'rbac_smtp' mailer, built from those settings;
+     * - SMTP saved on the settings page: the separate 'otp_smtp' mailer, built from those settings;
      * - nothing saved: the app's own default mailer (MAIL_MAILER: smtp, ses, mailgun, log, array, ...).
      * The app's mail.default and mail.from are never changed, so other mail is not affected.
      */

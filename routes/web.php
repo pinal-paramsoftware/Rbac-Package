@@ -16,12 +16,11 @@ use Parth\LaravelRbacSuite\Http\Controllers\UserController;
 
 /*
 |--------------------------------------------------------------------------
-| RBAC Suite & Authentication Pipeline Routes
+| Application & Authentication Pipeline Routes
 |--------------------------------------------------------------------------
 |
-| php artisan rbac:install puts this file in your routes/web.php. Laravel loads it
-| like any web.php (with the 'web' middleware). The controllers are your own
-| copies in app/Http/Controllers/Rbac.
+| All routes of the application. Laravel loads this file with the 'web'
+| middleware. The controllers are in app/Http/Controllers.
 |
 */
 
@@ -31,7 +30,7 @@ use Parth\LaravelRbacSuite\Http\Controllers\UserController;
 
 // Application root: guests go to /login, logged-in users to the dashboard.
 // Remove or change this line to use your own home page.
-Route::get('/', RootRedirectController::class)->name('rbac.root');
+Route::get('/', RootRedirectController::class)->name('root');
 
 // Login & Logout
 Route::get('login', [LoginController::class, 'showLoginForm'])->name('login');
@@ -81,7 +80,7 @@ Route::get('register', [RegisterController::class, 'showRegistrationForm'])->nam
 Route::post('register', [RegisterController::class, 'register']);
 
 // =========================================================================
-// 2. CORE RBAC & SETTINGS PROTECTED ROUTES (AUTH MIDDLEWARE & GATE CHECKS)
+// 2. CORE ROLES, PERMISSIONS & SETTINGS PROTECTED ROUTES (AUTH MIDDLEWARE & GATE CHECKS)
 // =========================================================================
 Route::middleware(['auth'])->group(function () {
 

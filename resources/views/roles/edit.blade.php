@@ -17,7 +17,7 @@
             @method('PUT')
 
             @php
-                $adminRoleName = config('rbac-suite.roles.admin_name', 'Admin');
+                $adminRoleName = \Parth\LaravelRbacSuite\Models\Role::ADMIN;
                 $isAdminRole = strcasecmp($role->name, $adminRoleName) === 0;
             @endphp
 

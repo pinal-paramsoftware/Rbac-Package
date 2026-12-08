@@ -8,7 +8,7 @@ use Illuminate\View\View;
 class DashboardController extends BaseController
 {
     /**
-     * Display the RBAC suite dashboard.
+     * Display the dashboard.
      */
     public function index(Request $request): View
     {

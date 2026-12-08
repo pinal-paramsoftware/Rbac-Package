@@ -19,9 +19,9 @@ class RolePermissionSeeder extends Seeder
             app(PermissionRegistrar::class)->forgetCachedPermissions();
         }
 
-        $guard = config('rbac-suite.guard', 'web');
-        $adminRoleName = config('rbac-suite.roles.admin_name', 'Admin');
-        $userRoleName = config('rbac-suite.roles.default_user_role', 'User');
+        $guard = 'web';
+        $adminRoleName = Role::ADMIN;
+        $userRoleName = Role::USER;
 
         $roleClass = config('permission.models.role', Role::class);
         $permissionClass = config('permission.models.permission', Permission::class);

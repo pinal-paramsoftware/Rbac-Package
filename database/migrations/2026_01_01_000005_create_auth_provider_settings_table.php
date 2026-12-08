@@ -11,7 +11,7 @@ return new class extends Migration
      */
     protected function getTableName(): string
     {
-        return config('rbac-suite.tables.auth_provider_settings', 'auth_provider_settings');
+        return 'auth_provider_settings';
     }
 
     /**

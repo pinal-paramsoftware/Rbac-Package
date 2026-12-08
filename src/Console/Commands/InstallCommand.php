@@ -7,7 +7,6 @@ use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Schema;
-use Parth\LaravelRbacSuite\Support\RbacSuite;
 use RuntimeException;
 use Spatie\Permission\PermissionRegistrar;
 
@@ -26,7 +25,7 @@ class InstallCommand extends Command
      *
      * @var string
      */
-    protected $description = 'Install the RBAC Suite into your project: copy all code, run migrations and seed roles, permissions and the admin user';
+    protected $description = 'Copy the access control code into your project, run migrations, seed roles, permissions and the admin user, then remove this package';
 
     /**
      * Package namespace => project namespace. Every copied PHP file is rewritten with this
@@ -35,7 +34,7 @@ class InstallCommand extends Command
      * @var array<string, string>
      */
     protected const NAMESPACES = [
-        'Parth\\LaravelRbacSuite\\Http\\Controllers' => 'App\\Http\\Controllers\\Rbac',
+        'Parth\\LaravelRbacSuite\\Http\\Controllers' => 'App\\Http\\Controllers',
         'Parth\\LaravelRbacSuite\\Database\\Seeders' => 'Database\\Seeders',
         'Parth\\LaravelRbacSuite\\Contracts' => 'App\\Contracts',
         'Parth\\LaravelRbacSuite\\Models' => 'App\\Models',
@@ -60,20 +59,34 @@ class InstallCommand extends Command
     ];
 
     /**
+     * This package, removed from the project at the end of the install.
+     */
+    protected const PACKAGE_NAME = 'pinal-paramsoftware/laravel-rbac-suite';
+
+    /**
+     * The user model, admin role and seeder the copied code uses.
+     */
+    protected const USER_MODEL = 'App\\Models\\User';
+
+    protected const ADMIN_ROLE = 'Admin';
+
+    protected const SEEDER = 'Database\\Seeders\\AccessControlSeeder';
+
+    /**
      * Execute the console command.
      */
     public function handle(): int
     {
         $this->info('====================================================');
-        $this->info('  Laravel RBAC Suite — Enterprise Access Control');
+        $this->info('  Access Control: users, roles, permissions, login');
         $this->info('====================================================');
         $this->newLine();
 
         // Step 1: copy all code into the project, with the project's own namespaces
         $package = dirname(__DIR__, 3);
 
-        $this->line('Copying the RBAC code into your project...');
-        $this->copyDirectory($package.'/src/Http/Controllers', app_path('Http/Controllers/Rbac'));
+        $this->line('Copying the code into your project...');
+        $this->copyDirectory($package.'/src/Http/Controllers', app_path('Http/Controllers'));
         foreach (['Contracts', 'Models', 'Rules', 'Services', 'Support', 'Traits'] as $folder) {
             $this->copyDirectory($package.'/src/'.$folder, app_path($folder));
         }
@@ -87,11 +100,8 @@ class InstallCommand extends Command
         $this->configurePermissionModels();
         $this->requireComposerPackages();
 
-        // The files above are new: use them in this run too
-        config([
-            'rbac-suite' => require config_path('rbac-suite.php'),
-            'auth-pipeline' => require config_path('auth-pipeline.php'),
-        ]);
+        // The config file above is new: use it in this run too
+        config(['auth-pipeline' => require config_path('auth-pipeline.php')]);
 
         // Check host application user model non-destructively
         $this->checkUserModelIntegration();
@@ -103,9 +113,9 @@ class InstallCommand extends Command
 
         // Step 3: roles, permissions, settings and the default admin user
         $this->newLine();
-        $this->line('Seeding initial RBAC roles, permissions, and default admin user...');
+        $this->line('Seeding roles, permissions and the default admin user...');
         $this->call('db:seed', [
-            '--class' => 'Database\\Seeders\\RbacSuiteDatabaseSeeder',
+            '--class' => self::SEEDER,
             '--force' => true,
         ]);
 
@@ -113,7 +123,7 @@ class InstallCommand extends Command
         $this->verifyAdminRoleAssignment();
 
         $this->newLine();
-        $this->info('Laravel RBAC Suite installation completed successfully!');
+        $this->info('Installation completed successfully!');
         $this->newLine();
         $this->line('Default Administrator Account:');
         $this->line('  • Email:    admin@gmail.com');
@@ -123,11 +133,42 @@ class InstallCommand extends Command
         $this->newLine();
         $this->line('Next steps:');
         $this->line('  1. Open the login screen at: /login or root URL /');
-        $this->line('  2. Land on your RBAC Dashboard at: /dashboard');
+        $this->line('  2. Land on your dashboard at: /dashboard');
         $this->line('  3. Access the administrative panel at: /auth-settings');
-        $this->line('  4. All code is now in your project. You can remove the package: composer remove pinal-paramsoftware/laravel-rbac-suite');
+
+        // Step 4: all code is in the project now, so the package is not needed any more
+        $this->removePackage();
 
         return Command::SUCCESS;
+    }
+
+    /**
+     * Remove this package from the project (composer remove). Runs last: after it the
+     * project has only its own code.
+     */
+    protected function removePackage(): void
+    {
+        $composerFile = base_path('composer.json');
+
+        if (! File::exists($composerFile)) {
+            return;
+        }
+
+        $composer = json_decode(File::get($composerFile), true);
+        $installed = isset($composer['require'][self::PACKAGE_NAME]) || isset($composer['require-dev'][self::PACKAGE_NAME]);
+
+        if (! $installed) {
+            return;
+        }
+
+        $this->newLine();
+        $this->line('Removing the package (all its code is in your project now)...');
+        $result = Process::path(base_path())->timeout(600)->run(['composer', 'remove', self::PACKAGE_NAME]);
+
+        if ($result->failed()) {
+            $this->warn('  Could not run composer. Run this yourself:');
+            $this->line('  composer remove '.self::PACKAGE_NAME);
+        }
     }
 
     /**
@@ -156,7 +197,7 @@ class InstallCommand extends Command
     }
 
     /**
-     * All RBAC routes live in routes/web.php. A fresh Laravel web.php (only the welcome page)
+     * All routes live in routes/web.php. A fresh Laravel web.php (only the welcome page)
      * is replaced once; after that it is yours to edit and is only replaced with --force.
      */
     protected function copyRoutes(string $from): void
@@ -164,33 +205,33 @@ class InstallCommand extends Command
         $target = base_path('routes/web.php');
 
         if (File::exists($target) && str_contains(File::get($target), 'RootRedirectController') && ! $this->option('force')) {
-            $this->line('  Skipped (already has the RBAC routes): routes/web.php');
+            $this->line('  Skipped (already has the routes): routes/web.php');
 
             return;
         }
 
         File::ensureDirectoryExists(dirname($target));
         File::put($target, $this->toProjectNamespaces(File::get($from), $from));
-        $this->line('  routes/web.php now has all RBAC routes.');
+        $this->line('  routes/web.php now has all routes.');
     }
 
     /**
-     * The fresh Laravel User model has no roles. It is replaced once with the RBAC User model
-     * (HasRbacUser trait and the extra fields); after that it is yours and only --force replaces it.
+     * The fresh Laravel User model has no roles. It is replaced once with the User model of this
+     * code (HasRoleAccess trait and the extra fields); after that it is yours and only --force replaces it.
      */
     protected function copyUserModel(string $from): void
     {
         $target = app_path('Models/User.php');
 
-        if (File::exists($target) && str_contains(File::get($target), 'HasRbacUser') && ! $this->option('force')) {
-            $this->line('  Skipped (already uses HasRbacUser): app/Models/User.php');
+        if (File::exists($target) && str_contains(File::get($target), 'HasRoleAccess') && ! $this->option('force')) {
+            $this->line('  Skipped (already uses HasRoleAccess): app/Models/User.php');
 
             return;
         }
 
         File::ensureDirectoryExists(dirname($target));
         File::copy($from, $target);
-        $this->line('  app/Models/User.php now uses the HasRbacUser trait.');
+        $this->line('  app/Models/User.php now uses the HasRoleAccess trait.');
     }
 
     /**
@@ -259,7 +300,7 @@ class InstallCommand extends Command
             return;
         }
 
-        $this->line('Adding the packages the RBAC code uses to composer.json...');
+        $this->line('Adding the packages the copied code uses to composer.json...');
         $result = Process::path(base_path())->timeout(600)->run(array_merge(['composer', 'require'], $missing));
 
         if ($result->failed()) {
@@ -281,7 +322,7 @@ class InstallCommand extends Command
      */
     protected function checkUserModelIntegration(): void
     {
-        $userClass = RbacSuite::userModel();
+        $userClass = self::USER_MODEL;
 
         if (! class_exists($userClass)) {
             $this->comment("Notice: Configured user model [{$userClass}] not yet loaded or does not exist.");
@@ -291,18 +332,18 @@ class InstallCommand extends Command
 
         $traits = class_uses_recursive($userClass);
 
-        $hasRbacUser = in_array('App\\Traits\\HasRbacUser', $traits, true);
+        $hasRoleAccess = in_array('App\\Traits\\HasRoleAccess', $traits, true);
         $hasSpatieRoles = in_array('Spatie\\Permission\\Traits\\HasRoles', $traits, true);
 
-        if ($hasRbacUser) {
-            $this->info("✓ User model [{$userClass}] incorporates HasRbacUser trait.");
+        if ($hasRoleAccess) {
+            $this->info("✓ User model [{$userClass}] incorporates HasRoleAccess trait.");
         } elseif ($hasSpatieRoles) {
             $this->info("✓ User model [{$userClass}] incorporates Spatie HasRoles trait.");
         } else {
             $this->newLine();
             $this->warn("! Action Required: User model [{$userClass}] requires role capabilities.");
-            $this->line('  Please add the HasRbacUser or HasRoles trait to your model:');
-            $this->line('  use App\\Traits\\HasRbacUser;');
+            $this->line('  Please add the HasRoleAccess or HasRoles trait to your model:');
+            $this->line('  use App\\Traits\\HasRoleAccess;');
             $this->line('  // or use Spatie\\Permission\\Traits\\HasRoles;');
             $this->newLine();
         }
@@ -313,9 +354,9 @@ class InstallCommand extends Command
      */
     protected function verifyAdminRoleAssignment(): void
     {
-        $guard = config('rbac-suite.guard', 'web');
-        $adminRoleName = config('rbac-suite.roles.admin_name', 'Admin');
-        $userClass = RbacSuite::userModel();
+        $guard = 'web';
+        $adminRoleName = self::ADMIN_ROLE;
+        $userClass = self::USER_MODEL;
 
         if (! class_exists($userClass)) {
             return;
