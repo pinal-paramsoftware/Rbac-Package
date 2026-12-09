@@ -47,7 +47,7 @@ class PublishingAndCustomizationTest extends TestCase
 
         foreach ([
             app_path('Http/Controllers/Auth/LoginController.php'),
-            app_path('Http/Controllers/DashboardController.php'),
+            app_path('Http/Controllers/HomeController.php'),
             app_path('Models/Role.php'),
             app_path('Models/User.php'),
             app_path('Models/AuthSetting.php'),
@@ -146,7 +146,7 @@ class PublishingAndCustomizationTest extends TestCase
      */
     public function test_install_keeps_existing_files_unless_forced(): void
     {
-        $file = app_path('Http/Controllers/DashboardController.php');
+        $file = app_path('Http/Controllers/HomeController.php');
         File::ensureDirectoryExists(dirname($file));
         File::put($file, '<?php // MY DASHBOARD');
 
@@ -154,7 +154,7 @@ class PublishingAndCustomizationTest extends TestCase
         $this->assertSame('<?php // MY DASHBOARD', File::get($file));
 
         $this->artisan('rbac:install', ['--force' => true])->assertSuccessful();
-        $this->assertStringContainsString('class DashboardController', File::get($file));
+        $this->assertStringContainsString('class HomeController', File::get($file));
     }
 
     /**

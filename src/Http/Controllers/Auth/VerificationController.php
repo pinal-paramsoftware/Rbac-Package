@@ -6,9 +6,9 @@ use Illuminate\Foundation\Auth\VerifiesEmails;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
-use Parth\LaravelRbacSuite\Http\Controllers\BaseController;
+use Parth\LaravelRbacSuite\Http\Controllers\Controller;
 
-class VerificationController extends BaseController
+class VerificationController extends Controller
 {
     use VerifiesEmails;
 

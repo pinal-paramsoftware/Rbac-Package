@@ -4,9 +4,9 @@ namespace Parth\LaravelRbacSuite\Http\Controllers\Auth;
 
 use Illuminate\Foundation\Auth\ConfirmsPasswords;
 use Illuminate\View\View;
-use Parth\LaravelRbacSuite\Http\Controllers\BaseController;
+use Parth\LaravelRbacSuite\Http\Controllers\Controller;
 
-class ConfirmPasswordController extends BaseController
+class ConfirmPasswordController extends Controller
 {
     use ConfirmsPasswords;
 

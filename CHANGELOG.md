@@ -55,6 +55,9 @@ The numbers (#1, #2, …) point to the entries in [ISSUES.md](ISSUES.md).
 - `config/rbac-suite.php` and the `RbacSuite` helper class (`userModel()`, `guard()`, `dashboardUrl()`, `otpGateway()`, `adminRoleName()`, `isAdmin()`) (#41).
 - User restore: the `master.user.restore` route and `UserController::restore()`. Restore always returned 404. Delete is still a soft delete, and deleted users are hidden (#35).
 
+### Changed
+- Renamed to match RABC-laravel: `UserController` → `Master/UserController`, `BaseController` → `Controller`, `DashboardController` → `HomeController` (#43).
+
 ### Added
 - A theme-style `errors/404.blade.php` page and its `404-error.png` image (#42).
 - A GitHub Actions workflow that runs the tests on PHP 8.2 / Laravel 11, PHP 8.3 / Laravel 12 and PHP 8.4 / Laravel 13 (#33).

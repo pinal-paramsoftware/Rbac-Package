@@ -1,6 +1,6 @@
 <?php
 
-namespace Parth\LaravelRbacSuite\Http\Controllers;
+namespace Parth\LaravelRbacSuite\Http\Controllers\Master;
 
 use Exception;
 use Illuminate\Http\JsonResponse;
@@ -13,6 +13,7 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use Parth\LaravelRbacSuite\Http\Controllers\Controller;
 use Parth\LaravelRbacSuite\Models\PasswordRule;
 use Parth\LaravelRbacSuite\Rules\ConfiguredPasswordRule;
 use Parth\LaravelRbacSuite\Models\Role;
@@ -20,7 +21,7 @@ use Parth\LaravelRbacSuite\Traits\ResolvesEncryptedId;
 use Yajra\DataTables\Facades\DataTables;
 use App\Models\User;
 
-class UserController extends BaseController
+class UserController extends Controller
 {
     use ResolvesEncryptedId;
 

@@ -871,6 +871,30 @@ Everything else that is only in RABC-laravel was checked and left out on purpose
 - Repo suite passes.
 
 Only the package was changed.
+### #43: Three package files have different names from RABC-laravel (🟡)
+
+**Problem:**
+- The package and the admin panel (RABC-laravel) do the same job in three files but name them differently, so the two codebases do not look the same.
+
+**What changed:**
+
+| Package file | Before | After (same as RABC-laravel) |
+|---|---|---|
+| User controller | `Http/Controllers/UserController.php` | `Http/Controllers/Master/UserController.php` (`App\Http\Controllers\Master`) |
+| Base controller | `Http/Controllers/BaseController.php` | `Http/Controllers/Controller.php` |
+| Dashboard controller | `Http/Controllers/DashboardController.php` | `Http/Controllers/HomeController.php` |
+| `routes/web.php` | Imports the three old names | Imports `Master\UserController`, `HomeController`; all controllers extend `Controller` |
+| `PublishingAndCustomizationTest` | Looks for `DashboardController` | Looks for `HomeController` |
+| `README.md` | `class DashboardController extends BaseController` | `class HomeController extends Controller` |
+
+Route names and URLs are unchanged. The install copies `Master/UserController.php` too (the namespace becomes `App\Http\Controllers\Master`). A project that already has its own `Controller.php` keeps it (the controllers do not use anything from the base class).
+
+**Checked:**
+- `php -l` on every changed file; repo suite passes (71 tests).
+- Fresh install: `app/Http/Controllers` has `Controller`, `HomeController`, `Master/UserController`; no `Parth\LaravelRbacSuite` and no `BaseController` or `DashboardController` left.
+
+Only the package was changed.
+
 ---
 
 ## Testing in a fresh Laravel project
@@ -954,3 +978,4 @@ Found by running the RABC-laravel test suite against the package code (branch `v
 | 40 | 🔴 | ✅ | **The installed project still depends on the package.** `rbac:install` copied the controllers and models, but they extended and imported `Parth\LaravelRbacSuite\...` classes (services, support classes, traits, the `RbacSuite` facade), the views called `rbac_view_name()` / `rbac_asset()` from `src/helpers.php`, the assets were under `public/vendor/rbac-suite`, and Spatie used the package `Role`/`Permission`. `composer remove` breaks the app. | Install, then search `app/`, `routes/` and `resources/views/` for `Parth\`: many hits. `composer remove` the package: every page fails with "Class not found" or "Call to undefined function rbac_asset()". |
 | 41 | 🟠 | ✅ | **The installed project is still full of the package's name.** After install there is an `app/Http/Controllers/Rbac/` folder, `config/rbac-suite.php`, `App\Support\RbacSuite`, `HasRbacUser`, `RbacSuiteDatabaseSeeder`, `create_rbac_*` migrations, an `rbac_smtp` mailer, an `rbac.root` route and "Welcome to RBAC" on the dashboard. The package also stays in `composer.json` until you remove it yourself. A project made from it does not look like a normal project (RABC-laravel). | Install, then `grep -ri rbac app config database resources/views routes`: many hits. `composer.json` still requires the package. |
 | 42 | 🟡 | ✅ | A wrong URL shows Laravel's plain 404 page instead of a page in the theme. RABC-laravel has `errors/404.blade.php`; the package does not, and the `404-error.png` image was not in the package assets. | Install, open `/does-not-exist`: Laravel's default "404 Not Found" page. |
+| 43 | 🟡 | ✅ | `UserController`, `BaseController` and `DashboardController` had different names from RABC-laravel (`Master/UserController`, `Controller`, `HomeController`). | `src/Http/Controllers/` |

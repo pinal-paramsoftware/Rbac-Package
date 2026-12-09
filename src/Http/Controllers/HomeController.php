@@ -5,7 +5,7 @@ namespace Parth\LaravelRbacSuite\Http\Controllers;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 
-class DashboardController extends BaseController
+class HomeController extends Controller
 {
     /**
      * Display the dashboard.

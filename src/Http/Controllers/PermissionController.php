@@ -12,7 +12,7 @@ use Parth\LaravelRbacSuite\Models\Permission;
 use Parth\LaravelRbacSuite\Models\Role;
 use Parth\LaravelRbacSuite\Traits\ResolvesEncryptedId;
 
-class PermissionController extends BaseController
+class PermissionController extends Controller
 {
     use ResolvesEncryptedId;
 

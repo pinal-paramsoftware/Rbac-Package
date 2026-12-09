@@ -16,13 +16,13 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
-use Parth\LaravelRbacSuite\Http\Controllers\BaseController;
+use Parth\LaravelRbacSuite\Http\Controllers\Controller;
 use Parth\LaravelRbacSuite\Models\AuthSetting;
 use Parth\LaravelRbacSuite\Models\PasswordRule;
 use Parth\LaravelRbacSuite\Models\Role;
 use App\Models\User;
 
-class RegisterController extends BaseController
+class RegisterController extends Controller
 {
     use RegistersUsers;
 

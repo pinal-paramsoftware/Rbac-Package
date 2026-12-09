@@ -6,10 +6,10 @@ use Illuminate\Contracts\View\Factory;
 use Illuminate\Foundation\Auth\ResetsPasswords;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
-use Parth\LaravelRbacSuite\Http\Controllers\BaseController;
+use Parth\LaravelRbacSuite\Http\Controllers\Controller;
 use Parth\LaravelRbacSuite\Models\PasswordRule;
 
-class ResetPasswordController extends BaseController
+class ResetPasswordController extends Controller
 {
     use ResetsPasswords;
 

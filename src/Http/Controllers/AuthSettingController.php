@@ -27,7 +27,7 @@ use Parth\LaravelRbacSuite\Support\WhatsAppOtpConfiguration;
 use PragmaRX\Google2FA\Google2FA;
 use App\Models\User;
 
-class AuthSettingController extends BaseController
+class AuthSettingController extends Controller
 {
     public function __construct(
         protected DeviceAuthorizationService $deviceAuthorizationService

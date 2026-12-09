@@ -17,7 +17,7 @@ use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use Parth\LaravelRbacSuite\Http\Controllers\BaseController;
+use Parth\LaravelRbacSuite\Http\Controllers\Controller;
 use Parth\LaravelRbacSuite\Models\AuthSetting;
 use Parth\LaravelRbacSuite\Models\EmailLoginOtp;
 use Parth\LaravelRbacSuite\Models\UserTwoFactor;
@@ -34,7 +34,7 @@ use Parth\LaravelRbacSuite\Support\WhatsAppOtpConfiguration;
 use PragmaRX\Google2FA\Google2FA;
 use App\Models\User;
 
-class LoginController extends BaseController
+class LoginController extends Controller
 {
     use AuthenticatesUsers;
 

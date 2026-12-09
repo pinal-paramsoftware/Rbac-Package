@@ -158,7 +158,7 @@ namespace App\Http\Controllers;
 
 // ...
 
-class DashboardController extends BaseController
+class HomeController extends Controller
 {
     public function index(Request $request): View
     {

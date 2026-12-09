@@ -6,7 +6,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 
-class RootRedirectController extends BaseController
+class RootRedirectController extends Controller
 {
     /**
      * '/': guests go to the login page, logged-in users to the dashboard.

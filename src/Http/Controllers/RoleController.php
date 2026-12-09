@@ -9,7 +9,7 @@ use Parth\LaravelRbacSuite\Models\Permission;
 use Parth\LaravelRbacSuite\Models\Role;
 use Parth\LaravelRbacSuite\Traits\ResolvesEncryptedId;
 
-class RoleController extends BaseController
+class RoleController extends Controller
 {
     use ResolvesEncryptedId;
 

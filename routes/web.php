@@ -8,11 +8,11 @@ use Parth\LaravelRbacSuite\Http\Controllers\Auth\RegisterController;
 use Parth\LaravelRbacSuite\Http\Controllers\Auth\ResetPasswordController;
 use Parth\LaravelRbacSuite\Http\Controllers\Auth\VerificationController;
 use Parth\LaravelRbacSuite\Http\Controllers\AuthSettingController;
-use Parth\LaravelRbacSuite\Http\Controllers\DashboardController;
+use Parth\LaravelRbacSuite\Http\Controllers\HomeController;
+use Parth\LaravelRbacSuite\Http\Controllers\Master\UserController;
 use Parth\LaravelRbacSuite\Http\Controllers\PermissionController;
 use Parth\LaravelRbacSuite\Http\Controllers\RoleController;
 use Parth\LaravelRbacSuite\Http\Controllers\RootRedirectController;
-use Parth\LaravelRbacSuite\Http\Controllers\UserController;
 
 /*
 |--------------------------------------------------------------------------
@@ -85,7 +85,7 @@ Route::post('register', [RegisterController::class, 'register']);
 Route::middleware(['auth'])->group(function () {
 
     // Main Dashboard Route
-    Route::get('dashboard', [DashboardController::class, 'index'])->name('dashboard');
+    Route::get('dashboard', [HomeController::class, 'index'])->name('dashboard');
 
     // Authentication & Password Settings (Admin Console)
     Route::prefix('auth-settings')->group(function () {
