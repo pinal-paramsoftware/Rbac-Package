@@ -65,6 +65,9 @@ class FirstRunLoginFlowTest extends TestCase
         $admin = User::where('email', 'admin@gmail.com')->first();
         $this->assertNotNull($admin);
 
+        // A visitor who is not logged in is sent to the login page, not shown a 403
+        $this->get('/')->assertRedirect('/login');
+
         // The home page (route 'home') is shown to a user who has dashboard-view
         $httpResponse = $this->actingAs($admin)->get('/');
         $httpResponse->assertStatus(200);

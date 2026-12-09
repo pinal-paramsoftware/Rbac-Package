@@ -86,7 +86,7 @@ Route::get('/two-factor-verify', [LoginController::class, 'showTwoFactorVerify']
 Route::post('/two-factor', [LoginController::class, 'verifyTwoFactor'])->name('twofa.verify');
 
 // Home route
-Route::get('/', [HomeController::class, 'root'])->name('home')->middleware('can:dashboard-view');
+Route::get('/', [HomeController::class, 'root'])->name('home')->middleware(['auth', 'can:dashboard-view']);
 // Language Translation
 Route::get('index/{locale}', [HomeController::class, 'lang']);
 
