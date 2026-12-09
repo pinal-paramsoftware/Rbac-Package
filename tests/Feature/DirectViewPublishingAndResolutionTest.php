@@ -65,6 +65,17 @@ class DirectViewPublishingAndResolutionTest extends TestCase
         $seeder = File::get(database_path('seeders/DatabaseSeeder.php'));
         $this->assertStringContainsString('AccessControlSeeder::class', $seeder);
         $this->assertStringNotContainsString('Parth\\', $seeder);
+
+        // Every script the views load is copied (home page chart, table export buttons)
+        foreach (['libs/apexcharts/apexcharts.min.js', 'libs/jszip/jszip.min.js', 'libs/pdfmake/pdfmake.min.js', 'js/pages/dashboard.init.js'] as $asset) {
+            $this->assertFileExists(public_path('assets/'.$asset));
+        }
+
+        // The SMS gateway settings are loaded at boot
+        $provider = app_path('Providers/AppServiceProvider.php');
+        if (File::exists($provider)) {
+            $this->assertStringContainsString('MobileOtpSmsSettings::apply()', File::get($provider));
+        }
     }
 
     /**

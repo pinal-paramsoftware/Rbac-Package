@@ -89,6 +89,7 @@ class InstallCommand extends Command
         $this->copyDirectory($package.'/src/Http/Controllers', app_path('Http/Controllers'));
         $this->copyDirectory($package.'/src/Http/Middleware', app_path('Http/Middleware'));
         $this->registerLocalizationMiddleware();
+        $this->registerSmsSettings();
         foreach (['Contracts', 'Models', 'Rules', 'Services', 'Support'] as $folder) {
             $this->copyDirectory($package.'/src/'.$folder, app_path($folder));
         }
@@ -199,6 +200,44 @@ class InstallCommand extends Command
         }
     }
 
+    /**
+     * The SMS gateway settings are kept in the database. App\Support\MobileOtpSmsSettings::apply() loads
+     * them into config('services.sms_gateway') on every request, so it is called from
+     * AppServiceProvider::boot(), as in the admin panel this code comes from.
+     */
+    protected function registerSmsSettings(): void
+    {
+        $target = app_path('Providers/AppServiceProvider.php');
+
+        if (! File::exists($target)) {
+            return;
+        }
+
+        $code = File::get($target);
+
+        if (str_contains($code, 'MobileOtpSmsSettings')) {
+            $this->line('  Skipped (already added): MobileOtpSmsSettings in AppServiceProvider');
+
+            return;
+        }
+
+        $updated = preg_replace(
+            '/(public function boot\(\)(?:: void)?\s*\{)\s*(?:\/\/\s*)?\}/',
+            "\$1\n        try {\n            \App\Support\MobileOtpSmsSettings::apply();\n        } catch (\Throwable) {\n            // The database is not ready or not migrated yet\n        }\n    }",
+            $code,
+            1,
+            $count
+        );
+
+        if ($count === 0) {
+            $this->warn('  Call \App\Support\MobileOtpSmsSettings::apply(); in AppServiceProvider::boot() yourself.');
+
+            return;
+        }
+
+        File::put($target, $updated);
+        $this->line('  MobileOtpSmsSettings added to AppServiceProvider::boot().');
+    }
     /**
      * A fresh Laravel DatabaseSeeder seeds nothing, so php artisan migrate:fresh --seed would leave the
      * tables empty. The default one is replaced by the DatabaseSeeder of this code (it runs the access
