@@ -16,7 +16,7 @@ The numbers (#1, #2, …) point to the entries in [ISSUES.md](ISSUES.md).
 - Encrypted IDs no longer also accept plain numbers (#7).
 
 ### Changed
-- The package code is the code of RABC-laravel: controllers, models, services, views, assets and routes (#45). `/` is now the home page (route `home`); the `dashboard` route, `RootRedirectController` and `VerificationController` are gone. The `Localization` middleware is copied and registered by `rbac:install`.
+- The package code is the code of RABC-laravel: controllers, models, services, views, assets and routes (#45). `/` is now the home page (route `home`); the `dashboard` route, `RootRedirectController` and `VerificationController` are gone. The `Localization` middleware is copied and registered by `rbac:install`. `migrate:fresh --seed` now seeds roles, permissions and the admin user (the package `DatabaseSeeder`).
 - Nothing installed is named after the package (#41): controllers go to `App\Http\Controllers` (no `Rbac\` folder); there is no `config/rbac-suite.php` and no `RbacSuite` helper (the values are constants: `Role::ADMIN`, `Role::USER`, guard `web`, `MOBILE_NUMBER_REGEX`, `LoginController::otpGateway()`); `HasRbacUser` → `HasRoleAccess`, `RbacSuiteDatabaseSeeder` → `AccessControlSeeder`, the `create_rbac_*` migrations → `create_*`, the `rbac_smtp` mailer → `otp_smtp`, route `rbac.root` → `root`.
 - `rbac:install` removes the package at the end (`composer remove`) (#41).
 - One install command: `php artisan rbac:install` (only option: `--force`). It copies everything, migrates and seeds (#9, #11).

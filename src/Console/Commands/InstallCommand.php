@@ -94,6 +94,7 @@ class InstallCommand extends Command
         }
         $this->copyDirectory($package.'/config', config_path());
         $this->copyDirectory($package.'/database/migrations', database_path('migrations'));
+        $this->prepareDatabaseSeeder();
         $this->copyDirectory($package.'/database/seeders', database_path('seeders'));
         $this->copyDirectory($package.'/resources/views', resource_path('views'));
         $this->copyDirectory($package.'/resources/assets', public_path('assets'));
@@ -198,6 +199,33 @@ class InstallCommand extends Command
         }
     }
 
+    /**
+     * A fresh Laravel DatabaseSeeder seeds nothing, so php artisan migrate:fresh --seed would leave the
+     * tables empty. The default one is replaced by the DatabaseSeeder of this code (it runs the access
+     * control seeders). One that already calls other seeders is left alone: add the call yourself.
+     */
+    protected function prepareDatabaseSeeder(): void
+    {
+        $target = database_path('seeders/DatabaseSeeder.php');
+
+        if (! File::exists($target) || $this->option('force')) {
+            return;
+        }
+
+        $code = File::get($target);
+
+        if (str_contains($code, 'AccessControlSeeder')) {
+            return;
+        }
+
+        if (preg_match('/^\s*\$this->call\(/m', $code)) {
+            $this->warn('  database/seeders/DatabaseSeeder.php already calls other seeders: add $this->call(AccessControlSeeder::class); to it.');
+
+            return;
+        }
+
+        File::delete($target);
+    }
     /**
      * The language switch (index/{locale}) stores the language in the session; this middleware reads
      * it on every web request. It is added to the web group in bootstrap/app.php.

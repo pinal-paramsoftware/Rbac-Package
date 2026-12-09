@@ -60,6 +60,11 @@ class DirectViewPublishingAndResolutionTest extends TestCase
         $login = File::get(resource_path('views/auth/login.blade.php'));
         $this->assertStringContainsString('use App\\Models\\AuthSetting;', $login);
         $this->assertStringNotContainsString('Parth\\', $login);
+
+        // migrate:fresh --seed runs DatabaseSeeder, so it must call the access control seeders
+        $seeder = File::get(database_path('seeders/DatabaseSeeder.php'));
+        $this->assertStringContainsString('AccessControlSeeder::class', $seeder);
+        $this->assertStringNotContainsString('Parth\\', $seeder);
     }
 
     /**
