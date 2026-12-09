@@ -4,16 +4,23 @@ namespace Parth\LaravelRbacSuite\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
-use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use App\Models\User;
 
 class UserTwoFactor extends Model
 {
     use HasFactory;
 
-    public $timestamps = false;
+    protected $table = 'user_two_factor';
 
-    protected $guarded = ['id'];
+    protected $fillable = [
+        'user_id',
+        'secret_key',
+        'is_enabled',
+        'is_active',
+        'is_setup_completed',
+        'last_verified_window',
+    ];
+
+    public $timestamps = false;
 
     protected $casts = [
         'last_verified_window' => 'integer',
@@ -28,12 +35,10 @@ class UserTwoFactor extends Model
         'secret_key',
     ];
 
-    protected $table = 'user_two_factor';
-
     /**
-     * Relationship with User.
+     * Relationship with User
      */
-    public function user(): BelongsTo
+    public function user()
     {
         return $this->belongsTo(User::class, 'user_id');
     }

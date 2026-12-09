@@ -120,7 +120,7 @@
             </button>
 
             @php
-                use Parth\LaravelRbacSuite\Models\AuthSetting;
+                use App\Models\AuthSetting;
                 $registrationEnabled = $registrationEnabled ?? (class_exists(AuthSetting::class) && method_exists(AuthSetting::class, 'isRegistrationEnabled') ? AuthSetting::isRegistrationEnabled() : false);
             @endphp
 

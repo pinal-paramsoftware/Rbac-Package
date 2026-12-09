@@ -9,21 +9,21 @@
 
     <!-- LOGO -->
     <div class="navbar-brand-box">
-        <a href="{{ url('/') }}" class="logo logo-dark">
+        <a href="{{route('home')}}" class="logo logo-dark">
             <span class="logo-sm">
-                <img src="{{ asset('assets/images/logo-sm.png') }}" alt="" height="22">
+                <img src="{{ URL::asset('/assets/images/logo-sm.png') }}" alt="" height="22">
             </span>
             <span class="logo-lg">
-                <img src="{{ asset('assets/images/logo-dark.png') }}" alt="" height="20">
+                <img src="{{ URL::asset('/assets/images/logo-dark.png') }}" alt="" height="20">
             </span>
         </a>
 
-        <a href="{{ url('/') }}" class="logo logo-light">
+        <a href="{{route('home')}}" class="logo logo-light">
             <span class="logo-sm">
-                <img src="{{ asset('assets/images/logo-sm.png') }}" alt="" height="22">
+                <img src="{{ URL::asset('/assets/images/logo-sm.png') }}" alt="" height="22">
             </span>
             <span class="logo-lg">
-                <img src="{{ asset('assets/images/logo-light.png') }}" alt="" height="20">
+                <img src="{{ URL::asset('/assets/images/logo-light.png') }}" alt="" height="20">
             </span>
         </a>
     </div>
@@ -41,15 +41,15 @@
                 <li class="menu-title">Menu</li>
 
                 @can('dashboard-view')
-                <li class="{{ (request()->is('/') || request()->routeIs('dashboard') || request()->is('dashboard')) ? 'mm-active' : '' }}">
-                    <a href="{{ Route::has('dashboard') ? route('dashboard') : url('/') }}" class="{{ (request()->is('/') || request()->routeIs('dashboard') || request()->is('dashboard')) ? 'active' : '' }}">
+                <li>
+                    <a href="{{route('home')}}">
                         <i class="uil-home-alt"></i><span class="badge rounded-pill bg-primary float-end">01</span>
                         <span>Dashboard</span>
                     </a>
                 </li>
                 @endcan
 
-                @canany(['user-view', 'role-view'])
+                @canany(['user-view','role-view'])
                     @php
                         $isMasterActive = request()->routeIs('roles.*') || request()->routeIs('master.user.*');
                     @endphp
@@ -78,30 +78,27 @@
                 @endcanany
 
                 @canany(['permission-view'])
-                    <li class="menu-title">Access Control</li>
+                        <li class="menu-title">Access Control</li>
                 @endcanany
                 @can('permission-view')
-                <li class="{{ request()->routeIs('permissions.*') ? 'mm-active' : '' }}">
-                    <a href="{{ route('permissions.index') }}" class="waves-effect {{ request()->routeIs('permissions.*') ? 'active' : '' }}">
+                <li>
+                    <a href="{{ route('permissions.index') }}" class="waves-effect">
                         <i class="uil uil-key-skeleton"></i>
                         <span>Permissions</span>
                     </a>
                 </li>
                 @endcan
 
-                @canany(['auth_setting-view'])
-                    @php
-                        $isSettingsActive = request()->routeIs('auth.settings*');
-                    @endphp
-                    <li class="{{ $isSettingsActive ? 'mm-active' : '' }}">
-                        <a href="javascript: void(0);" class="has-arrow waves-effect {{ $isSettingsActive ? 'active' : '' }}" aria-expanded="{{ $isSettingsActive ? 'true' : 'false' }}">
+                 @canany(['auth_setting-view'])
+                    <li>
+                        <a href="javascript: void(0);" class="has-arrow waves-effect">
                             <i class="fas fa-cogs"></i>
                             <span>Settings</span>
                         </a>
-                        <ul class="sub-menu {{ $isSettingsActive ? 'mm-show' : '' }}" aria-expanded="{{ $isSettingsActive ? 'true' : 'false' }}">
+                        <ul class="sub-menu" aria-expanded="false">
                             @can('auth_setting-view')
-                                <li class="{{ request()->routeIs('auth.settings*') ? 'mm-active' : '' }}">
-                                    <a href="{{ route('auth.settings') }}" class="{{ request()->routeIs('auth.settings*') ? 'active' : '' }}">
+                                <li>
+                                    <a href="{{ route('auth.settings') }}">
                                         <span>Auth Setting</span>
                                     </a>
                                 </li>
@@ -109,6 +106,8 @@
                         </ul>
                     </li>
                 @endcanany
+
+
 
             </ul>
         </div>

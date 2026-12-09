@@ -29,7 +29,7 @@ An enterprise-grade, modular Role-Based Access Control (RBAC) and Multi-Layer Au
   - Running install again never overwrites a file you already have (only `--force` does).
 - **Configurable UI Shell & Bundled Theme**: Bundled with a responsive Bootstrap 5 / Minia admin shell, copied into `resources/views` so every page extends `layouts.master` (change that one `@extends` line to use your own layout).
 - **Additive migrations**: `Schema::hasTable` / `Schema::hasColumn` guards skip a table or column your project already has.
-- **Decoupled Architecture**: Drop-in `HasRoleAccess` trait for host application User models with standard Spatie `HasRoles` fallback support.
+- **Decoupled Architecture**: The User model uses Spatie's `HasRoles` trait (the installed `app/Models/User.php` is the same as in RABC-laravel).
 
 ---
 
@@ -53,21 +53,21 @@ Package (vendor/pinal-paramsoftware/...)        Your project after rbac:install
 │ src/Http/Controllers             │ ─────────> │ app/Http/Controllers/                    │
 │ src/Models                       │            │ app/Models/                              │
 │ src/Contracts, Rules, Services,  │  copy +    │ app/Contracts, Rules, Services,          │
-│     Support, Traits              │  namespace │     Support, Traits                      │
+│     Support                      │  namespace │     Support                              │
 │ routes/web.php                   │  rewrite   │ routes/web.php                           │
 │ resources/views                  │            │ resources/views/                         │
 │ resources/assets                 │            │ public/assets/                           │
 │ config, database/migrations,     │            │ config/, database/migrations/,           │
 │     database/seeders             │            │     database/seeders/                    │
-│ rbac:install (the only command)  │            │ config/permission.php → App\Models\Role  │
+│ rbac:install (the only command)  │            │ config/permission.php (Spatie)           │
 └──────────────────────────────────┘            └──────────────────────────────────────────┘
 ```
 
-- **Controllers, models and services** are normal classes in `app/`: `App\Http\Controllers\...`, `App\Models\Role`, `App\Traits\HasRoleAccess`, and so on. Nothing installed has "rbac" in its name.
+- **Controllers, models and services** are normal classes in `app/`: `App\Http\Controllers\...`, `App\Models\AuthSetting`, `App\Services\...`, and so on. Nothing installed has "rbac" in its name.
 - **Routes** are in your `routes/web.php`, which Laravel loads as usual.
 - **Views** are in `resources/views/` with plain names (`view('roles.index')`, `@extends('layouts.master')`).
 - **Assets** are in `public/assets/` and used with `asset('assets/...')`.
-- **Spatie** uses the copied `App\Models\Role` and `App\Models\Permission` (set in `config/permission.php`).
+- **Roles and permissions** use Spatie's `Role` and `Permission` models directly (`Spatie\Permission\Models\Role`).
 
 ---
 
@@ -92,8 +92,9 @@ This single command does everything:
    | Files | Destination |
    | :--- | :--- |
    | Controllers | `app/Http/Controllers/` (`App\Http\Controllers`) |
+   | Localization middleware | `app/Http/Middleware/Localization.php`, added to the web group in `bootstrap/app.php` |
    | Models | `app/Models/` (`App\Models`) |
-   | Contracts, rules, services, support classes, traits | `app/Contracts/`, `app/Rules/`, `app/Services/`, `app/Support/`, `app/Traits/` |
+   | Contracts, rules, services, support classes | `app/Contracts/`, `app/Rules/`, `app/Services/`, `app/Support/` |
    | Routes | `routes/web.php` |
    | Views | `resources/views/` |
    | UI assets | `public/assets/` |
@@ -122,26 +123,18 @@ The last step of `rbac:install` runs `composer remove pinal-paramsoftware/larave
 
 ## User Model Integration
 
-`rbac:install` replaces Laravel's default `app/Models/User.php` with this one (the `HasRoleAccess` trait from `app/Traits/` plus the extra fields). Once your `User.php` uses `HasRoleAccess`, install leaves it alone; `--force` replaces it again. If you keep your own `User.php`, add the trait to it yourself:
+`rbac:install` replaces Laravel's default `app/Models/User.php` with the User model of RABC-laravel (Spatie `HasRoles`, soft deletes, `isAdmin()`, `isActive()` and the extra fields). Once your `User.php` uses `HasRoles`, install leaves it as it is (`--force` replaces it).
 
 ```php
 namespace App\Models;
 
-use App\Traits\HasRoleAccess;
 use Illuminate\Foundation\Auth\User as Authenticatable;
+use Spatie\Permission\Traits\HasRoles;
 
 class User extends Authenticatable
 {
-    use HasRoleAccess;
-
-    protected $fillable = [
-        'name',
-        'email',
-        'password',
-        'mobile_number',
-        'address',
-        'is_active',
-    ];
+    use HasRoles;
+    // ... plus isAdmin(), isActive() and the extra fields
 }
 ```
 
@@ -174,7 +167,7 @@ All routes are in `routes/web.php`. Edit that file directly, and add your own ro
 
 `rbac:install` replaces the fresh Laravel `routes/web.php` (which only has the welcome page) with the package routes. Running install again never overwrites it once it has these routes, except with `--force`.
 
-**Home page after login:** after login, register, password reset, password confirm and email verify, and on `/`, users go to `route('dashboard')`. To send them somewhere else, change `route('dashboard')` in those controllers.
+**Home page after login:** `/` is the home page (route name `home`, needs the `dashboard-view` permission, view `resources/views/index.blade.php`). After login, register, password reset and password confirm users go to `/`. To send them somewhere else, change `$redirectTo` in those controllers.
 
 ### 3. Customizing Views
 
@@ -186,7 +179,7 @@ All 36 Blade templates go into standard Laravel subdirectories under `resources/
 
 ```
 resources/views/
-├── dashboard.blade.php                 # Administrative dashboard
+├── index.blade.php                     # Home page (route `home`)
 ├── errors/
 │   └── 404.blade.php                   # Page not found (theme style)
 ├── auth/
@@ -239,7 +232,7 @@ resources/views/
 
 - **Authentication Interfaces (`resources/views/auth/`)**: Safe to re-brand, apply custom CSS, adjust card styling, or embed corporate badges. Form field names (`email`, `password`, `otp`, `captcha`) and action routes should be preserved.
 - **Admin Layout & Navigation (`resources/views/layouts/topbar.blade.php`, `sidebar.blade.php`, `footer.blade.php`)**: Safe to customize with custom company branding, logos, additional menu links, or header widgets.
-- **Admin Dashboard (`resources/views/dashboard.blade.php`)**: Safe to replace with application-specific analytics, charts, and metrics widgets.
+- **Home page (`resources/views/index.blade.php`)**: Safe to replace with application-specific analytics, charts, and metrics widgets.
 - **User & Role Modules (`resources/views/master/`, `roles/`, `permissions/`)**: Safe to customize layout, add custom profile fields, or inject custom JavaScript/CSS.
 - **Email Notifications (`resources/views/emails/`)**: Safe to adjust email branding, logo, colors, and disclaimers.
 
@@ -257,9 +250,9 @@ To get one original view back, delete it and run `php artisan rbac:install` agai
 ### 4. Customizing Models
 `php artisan rbac:install` copies the full code of every model into `app/Models/` (namespace `App\Models`), just like `php artisan make:model` would:
 
-`Role`, `Permission`, `AuthSetting`, `AuthProviderSetting`, `PasswordRule`, `EmailLoginOtp`, `UserTwoFactor`, `UserDevice`
+`AuthSetting`, `AuthProviderSetting`, `PasswordRule`, `EmailLoginOtp`, `UserTwoFactor`, `UserDevice`
 
-Edit them like any other model (relations, scopes, casts...). The copied controllers and services use them directly, and `config/permission.php` points Spatie at the copied `Role` and `Permission`.
+Edit them like any other model (relations, scopes, casts...). The copied controllers and services use them directly. Roles and permissions use Spatie's own models.
 
 A second `rbac:install` never overwrites a model you already have; `--force` replaces it.
 ### 5. Using your own SMS / WhatsApp provider

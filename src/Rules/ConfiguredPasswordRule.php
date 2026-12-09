@@ -2,10 +2,10 @@
 
 namespace Parth\LaravelRbacSuite\Rules;
 
+use Parth\LaravelRbacSuite\Models\PasswordRule;
 use Closure;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Translation\PotentiallyTranslatedString;
-use Parth\LaravelRbacSuite\Models\PasswordRule;
 
 class ConfiguredPasswordRule implements ValidationRule
 {

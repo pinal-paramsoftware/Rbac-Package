@@ -895,6 +895,52 @@ Route names and URLs are unchanged. The install copies `Master/UserController.ph
 
 Only the package was changed.
 
+### #44: An Admin user could be deleted (🟠)
+
+**Problem:**
+- RABC-laravel blocks deleting an Admin user (403, "Admin users cannot be deleted."). The package did not: a user with `user-delete` could delete any user, including the Admin. Found while trying the package code in RABC-laravel (`UserMasterTest::test_user_with_delete_permission_cannot_delete_admin` failed).
+
+**What changed:**
+
+| File | Before | After |
+|---|---|---|
+| `Master/UserController::destroy()` | Only blocked deleting your own account | Also returns 403 (JSON) or aborts 403 when the target is an Admin |
+
+**Checked:**
+- The RABC-laravel test above passes with the package code. Repo suite passes (71 tests).
+
+Only the package was changed.
+
+---
+
+### #45: The package code is replaced with the code of RABC-laravel (🟠)
+
+**Problem:**
+- RABC-laravel is the admin panel that was fixed and tested, and the package is meant to be the base of that project. But the package code was not the same: controllers, models, services, support classes, views and `routes/web.php` all differed. A project installed from the package did not look or work exactly like RABC-laravel (for example the Admin role could be renamed with only `role-edit`, and the home page was `/dashboard` with a different route name).
+
+**What changed:**
+
+| Part | Before | After |
+|---|---|---|
+| Controllers (`src/Http/Controllers`) | Package version | The RABC-laravel files, with only the namespace changed to `Parth\LaravelRbacSuite\...` (the install command changes it back to `App\...`) |
+| Models, services, support classes, rules, contract | Package version | The RABC-laravel files, same namespace change. `User` is not copied by this: it comes from `HasRoleAccess` as before |
+| Views (`resources/views`) | Package version | The RABC-laravel views. New: `index.blade.php` (home page), `permissions/show.blade.php` |
+| Assets (`resources/assets`) | 55 files differed | The RABC-laravel files |
+| `routes/web.php` | `/` redirect (`root`), `dashboard` route | The RABC-laravel routes: `/` is `home` and needs `dashboard-view`, plus `/clear`, `/change-password`, `index/{locale}` |
+| Login, register and password routes | Written out one by one | Still written out one by one. RABC-laravel uses `Auth::routes()`, which needs the `laravel/ui` package. A plain Laravel project does not have it, so every page would fail |
+| Extra package files that RABC-laravel does not have | `Models/Role`, `Models/Permission`, `Traits/HasRoleAccess`, `Traits/ResolvesEncryptedId`, and a `stubs/User.php` with `HasRoleAccess` | Removed. Controllers and seeders use Spatie's `Role` and `Permission`. `stubs/User.php` is the RABC-laravel User model. `InstallCommand` no longer copies `Traits` or points `config/permission.php` at copied models |
+| `Localization` middleware | Not in the package, so the language switch (`index/{locale}`) saved the language but no page used it | `src/Http/Middleware/Localization.php` is copied to `app/Http/Middleware/` and `rbac:install` adds it to the web group in `bootstrap/app.php` (skipped if already there; a warning is shown if `bootstrap/app.php` has a custom middleware block) |
+| Removed files | `RootRedirectController`, `VerificationController`, `dashboard.blade.php`, `auth/verify.blade.php`, `auth/two-factor.blade.php` | RABC-laravel does not have or use them |
+| `InstallCommand` | Looked for `RootRedirectController` to see if routes were installed; printed `/dashboard` | Looks for `HomeController`; prints `/` |
+| Old tests | Used route `dashboard`, `RootRedirectController`, `CODE_SIGNUP_REGISTRATION` | Use route `home`, view `index`, `CODE_REGISTRATION`. No new test files were added |
+
+**Checked:**
+- Repo suite passes (71 tests).
+- A fresh install into a plain Laravel project was compared with RABC-laravel: every controller, model, service, support class, rule, contract and view is identical, including `User`. Only `routes/web.php` differs, in the login, register and password lines described above. The package has no file that RABC-laravel lacks (apart from the install command, migrations, seeders and config that every package needs).
+
+**Not solved:**
+- `RoleMaster` and the unused `horizontal` layout of RABC-laravel were not copied (they no longer exist there).
+
 ---
 
 ## Testing in a fresh Laravel project
@@ -979,3 +1025,5 @@ Found by running the RABC-laravel test suite against the package code (branch `v
 | 41 | 🟠 | ✅ | **The installed project is still full of the package's name.** After install there is an `app/Http/Controllers/Rbac/` folder, `config/rbac-suite.php`, `App\Support\RbacSuite`, `HasRbacUser`, `RbacSuiteDatabaseSeeder`, `create_rbac_*` migrations, an `rbac_smtp` mailer, an `rbac.root` route and "Welcome to RBAC" on the dashboard. The package also stays in `composer.json` until you remove it yourself. A project made from it does not look like a normal project (RABC-laravel). | Install, then `grep -ri rbac app config database resources/views routes`: many hits. `composer.json` still requires the package. |
 | 42 | 🟡 | ✅ | A wrong URL shows Laravel's plain 404 page instead of a page in the theme. RABC-laravel has `errors/404.blade.php`; the package does not, and the `404-error.png` image was not in the package assets. | Install, open `/does-not-exist`: Laravel's default "404 Not Found" page. |
 | 43 | 🟡 | ✅ | `UserController`, `BaseController` and `DashboardController` had different names from RABC-laravel (`Master/UserController`, `Controller`, `HomeController`). | `src/Http/Controllers/` |
+| 44 | 🟠 | ✅ | A user with `user-delete` could delete an Admin user (RABC-laravel blocks it with 403). | `Master/UserController::destroy()` |
+| 45 | 🟠 | ✅ | The package code was not the same as the admin panel (RABC-laravel), which is the fixed base. Controllers, models, services, views and routes differed. | Compare `src/`, `resources/views`, `routes/web.php` with RABC-laravel |

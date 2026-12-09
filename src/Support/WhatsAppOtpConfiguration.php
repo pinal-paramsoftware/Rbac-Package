@@ -50,7 +50,7 @@ class WhatsAppOtpConfiguration
         if ($template === '') {
             return [
                 'valid' => false,
-                'message' => 'WhatsApp template is not configured.',
+                'message' => 'WhatsApp template configuration is missing.',
             ];
         }
 

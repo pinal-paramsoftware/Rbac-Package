@@ -2,11 +2,12 @@
 
 namespace Parth\LaravelRbacSuite\Models;
 
+use Parth\LaravelRbacSuite\Rules\ConfiguredPasswordRule;
+use Carbon\Carbon;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Cache;
-use Parth\LaravelRbacSuite\Rules\ConfiguredPasswordRule;
 
 class PasswordRule extends Model
 {
@@ -19,6 +20,8 @@ class PasswordRule extends Model
     public const RULE_NUMBER = 'NUMBER';
 
     public const RULE_SPECIAL_CHAR = 'SPECIAL_CHAR';
+
+    protected $table = 'password_rules';
 
     protected $fillable = [
         'rule_code',
@@ -33,8 +36,6 @@ class PasswordRule extends Model
         'is_active' => 'boolean',
         'rule_value' => 'integer',
     ];
-
-    protected $table = 'password_rules';
 
     protected static function booted(): void
     {
@@ -106,7 +107,6 @@ class PasswordRule extends Model
      */
     public static function ensureDefaultRules(): void
     {
-
         foreach (self::defaultRules() as $rule) {
             self::firstOrCreate(
                 ['rule_code' => $rule['rule_code']],

@@ -69,7 +69,7 @@ class FreshLaravelAcceptanceTest extends TestCase
         // =========================================================================
         // Step 2: Verify Blade files appear directly under resources/views/
         // =========================================================================
-        $this->assertFileExists($this->isolatedViewsDir.'/dashboard.blade.php');
+        $this->assertFileExists($this->isolatedViewsDir.'/index.blade.php');
         $this->assertFileExists($this->isolatedViewsDir.'/auth/login.blade.php');
         $this->assertFileExists($this->isolatedViewsDir.'/auth/register.blade.php');
         $this->assertFileExists($this->isolatedViewsDir.'/auth/otp-verify.blade.php');
@@ -136,7 +136,7 @@ class FreshLaravelAcceptanceTest extends TestCase
         $loginAttempt->assertStatus(302);
         $this->assertAuthenticatedAs($admin);
 
-        $dashboardResponse = $this->get('/dashboard');
+        $dashboardResponse = $this->get('/');
         $dashboardResponse->assertStatus(200);
 
         // Test Logout

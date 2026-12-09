@@ -9,7 +9,7 @@ use Illuminate\Support\Facades\Hash;
 use Parth\LaravelRbacSuite\Database\Seeders\RolePermissionSeeder;
 use Parth\LaravelRbacSuite\Models\AuthSetting;
 use Parth\LaravelRbacSuite\Models\PasswordRule;
-use Parth\LaravelRbacSuite\Models\Role;
+use Spatie\Permission\Models\Role;
 use Parth\LaravelRbacSuite\Tests\TestCase;
 
 class AuthSettingsPersistenceTest extends TestCase

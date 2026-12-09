@@ -7,7 +7,7 @@ require_once __DIR__.'/../TestCase.php';
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
 use Parth\LaravelRbacSuite\Database\Seeders\AccessControlSeeder;
-use Parth\LaravelRbacSuite\Models\Role;
+use Spatie\Permission\Models\Role;
 use Parth\LaravelRbacSuite\Tests\TestCase;
 
 class AdminPanelUiTest extends TestCase

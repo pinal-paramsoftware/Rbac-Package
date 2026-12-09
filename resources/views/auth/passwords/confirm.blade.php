@@ -9,10 +9,10 @@
 
                 <div class="col-md-8 col-lg-6 col-xl-5">
                     <div>
-                        <a href="{{ url('/') }}" class="mb-5 d-block auth-logo">
-                            <img src="{{ asset('assets/images/logo-dark.png') }}" alt="" height="22"
+                        <a href="{{ route('home') }}" class="mb-5 d-block auth-logo">
+                            <img src="{{ URL::asset('/assets/images/logo-dark.png') }}" alt="" height="22"
                                 class="logo logo-dark">
-                            <img src="{{ asset('assets/images/logo-light.png') }}" alt="" height="22"
+                            <img src="{{ URL::asset('/assets/images/logo-light.png') }}" alt="" height="22"
                                 class="logo logo-light">
                         </a>
                         <div class="card">

@@ -2,8 +2,8 @@
 
 namespace Parth\LaravelRbacSuite\Support;
 
-use Illuminate\Support\Facades\Schema;
 use Parth\LaravelRbacSuite\Models\AuthProviderSetting;
+use Illuminate\Support\Facades\Schema;
 
 class CaptchaSettings
 {
@@ -28,8 +28,7 @@ class CaptchaSettings
         ];
 
         try {
-            $tableName = (new AuthProviderSetting)->getTable();
-            if (! Schema::hasTable($tableName)) {
+            if (! Schema::hasTable('auth_provider_settings')) {
                 return array_merge($settings, [
                     'has_secret' => $settings['secret'] !== '',
                 ]);

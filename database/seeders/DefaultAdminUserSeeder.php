@@ -7,20 +7,25 @@ use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Schema;
-use Parth\LaravelRbacSuite\Models\Permission;
-use Parth\LaravelRbacSuite\Models\Role;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 use Spatie\Permission\PermissionRegistrar;
 use App\Models\User;
 
 class DefaultAdminUserSeeder extends Seeder
 {
+    // The protected admin role and the role new users get
+    private const ADMIN_ROLE = 'Admin';
+
+    private const USER_ROLE = 'User';
+
     /**
      * Run the database seeds.
      */
     public function run(): void
     {
         $guard = 'web';
-        $adminRoleName = Role::ADMIN;
+        $adminRoleName = self::ADMIN_ROLE;
         $roleClass = config('permission.models.role', Role::class);
         $permissionClass = config('permission.models.permission', Permission::class);
 

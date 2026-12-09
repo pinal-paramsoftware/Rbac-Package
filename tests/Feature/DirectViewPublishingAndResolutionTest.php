@@ -72,16 +72,14 @@ class DirectViewPublishingAndResolutionTest extends TestCase
         File::copyDirectory($sourceViewsDir, $destViewsDir);
 
         $expectedFiles = [
-            'dashboard.blade.php',
+            'index.blade.php',
             'auth/login.blade.php',
             'auth/register.blade.php',
             'auth/otp-verify.blade.php',
             'auth/mobile-otp-verify.blade.php',
             'auth/whatsapp-otp-verify.blade.php',
-            'auth/two-factor.blade.php',
             'auth/two-factor-setup.blade.php',
             'auth/two-factor-verify.blade.php',
-            'auth/verify.blade.php',
             'auth/passwords/confirm.blade.php',
             'auth/passwords/email.blade.php',
             'auth/passwords/reset.blade.php',
@@ -172,7 +170,7 @@ class DirectViewPublishingAndResolutionTest extends TestCase
         File::makeDirectory($customViewsDir.'/master/user', 0755, true);
         File::makeDirectory($customViewsDir.'/master/AuthSettings', 0755, true);
 
-        File::put($customViewsDir.'/dashboard.blade.php', '<div>CUSTOM HOST DASHBOARD</div>');
+        File::put($customViewsDir.'/index.blade.php', '<div>CUSTOM HOST DASHBOARD</div>');
         File::put($customViewsDir.'/roles/index.blade.php', '<div>CUSTOM HOST ROLES INDEX</div>');
         File::put($customViewsDir.'/permissions/index.blade.php', '<div>CUSTOM HOST PERMISSIONS INDEX</div>');
         File::put($customViewsDir.'/master/user/index.blade.php', '<div>CUSTOM HOST USER INDEX</div>');
@@ -181,7 +179,7 @@ class DirectViewPublishingAndResolutionTest extends TestCase
         View::prependLocation($customViewsDir);
 
         // 1. Dashboard
-        $response = $this->get('/dashboard');
+        $response = $this->get('/');
         $response->assertStatus(200);
         $response->assertSee('CUSTOM HOST DASHBOARD');
 
@@ -241,11 +239,11 @@ class DirectViewPublishingAndResolutionTest extends TestCase
      */
     public function test_views_use_plain_names_without_a_package_namespace(): void
     {
-        foreach (['dashboard', 'auth.login', 'auth.register', 'roles.index', 'layouts.master'] as $view) {
+        foreach (['index', 'auth.login', 'auth.register', 'roles.index', 'layouts.master'] as $view) {
             $this->assertTrue(View::exists($view), "View [{$view}] must exist.");
         }
 
-        $this->assertFalse(View::exists('rbac-suite::dashboard'));
+        $this->assertFalse(View::exists('rbac-suite::index'));
     }
 
     /**

@@ -35,13 +35,13 @@ class InstallCommand extends Command
      */
     protected const NAMESPACES = [
         'Parth\\LaravelRbacSuite\\Http\\Controllers' => 'App\\Http\\Controllers',
+        'Parth\\LaravelRbacSuite\\Http\\Middleware' => 'App\\Http\\Middleware',
         'Parth\\LaravelRbacSuite\\Database\\Seeders' => 'Database\\Seeders',
         'Parth\\LaravelRbacSuite\\Contracts' => 'App\\Contracts',
         'Parth\\LaravelRbacSuite\\Models' => 'App\\Models',
         'Parth\\LaravelRbacSuite\\Rules' => 'App\\Rules',
         'Parth\\LaravelRbacSuite\\Services' => 'App\\Services',
         'Parth\\LaravelRbacSuite\\Support' => 'App\\Support',
-        'Parth\\LaravelRbacSuite\\Traits' => 'App\\Traits',
     ];
 
     /**
@@ -87,7 +87,9 @@ class InstallCommand extends Command
 
         $this->line('Copying the code into your project...');
         $this->copyDirectory($package.'/src/Http/Controllers', app_path('Http/Controllers'));
-        foreach (['Contracts', 'Models', 'Rules', 'Services', 'Support', 'Traits'] as $folder) {
+        $this->copyDirectory($package.'/src/Http/Middleware', app_path('Http/Middleware'));
+        $this->registerLocalizationMiddleware();
+        foreach (['Contracts', 'Models', 'Rules', 'Services', 'Support'] as $folder) {
             $this->copyDirectory($package.'/src/'.$folder, app_path($folder));
         }
         $this->copyDirectory($package.'/config', config_path());
@@ -97,7 +99,7 @@ class InstallCommand extends Command
         $this->copyDirectory($package.'/resources/assets', public_path('assets'));
         $this->copyRoutes($package.'/routes/web.php');
         $this->copyUserModel($package.'/stubs/User.php');
-        $this->configurePermissionModels();
+        $this->publishPermissionConfig();
         $this->requireComposerPackages();
 
         // The config file above is new: use it in this run too
@@ -133,7 +135,7 @@ class InstallCommand extends Command
         $this->newLine();
         $this->line('Next steps:');
         $this->line('  1. Open the login screen at: /login or root URL /');
-        $this->line('  2. Land on your dashboard at: /dashboard');
+        $this->line('  2. Land on your home page at: /');
         $this->line('  3. Access the administrative panel at: /auth-settings');
 
         // Step 4: all code is in the project now, so the package is not needed any more
@@ -197,6 +199,44 @@ class InstallCommand extends Command
     }
 
     /**
+     * The language switch (index/{locale}) stores the language in the session; this middleware reads
+     * it on every web request. It is added to the web group in bootstrap/app.php.
+     */
+    protected function registerLocalizationMiddleware(): void
+    {
+        $target = base_path('bootstrap/app.php');
+
+        if (! File::exists($target)) {
+            return;
+        }
+
+        $code = File::get($target);
+
+        if (str_contains($code, 'Localization')) {
+            $this->line('  Skipped (already registered): Localization middleware');
+
+            return;
+        }
+
+        $updated = preg_replace(
+            '/->withMiddleware\(function \(Middleware \$middleware\)(: void)? \{\s*(\/\/\s*)?\}\)/',
+            "->withMiddleware(function (Middleware \$middleware)\$1 {\n        \$middleware->web(append: [\n            \App\Http\Middleware\Localization::class,\n        ]);\n    })",
+            $code,
+            1,
+            $count
+        );
+
+        if ($count === 0) {
+            $this->warn('  Add \App\Http\Middleware\Localization::class to the web middleware in bootstrap/app.php yourself.');
+
+            return;
+        }
+
+        File::put($target, $updated);
+        $this->line('  Localization middleware added to bootstrap/app.php.');
+    }
+
+    /**
      * All routes live in routes/web.php. A fresh Laravel web.php (only the welcome page)
      * is replaced once; after that it is yours to edit and is only replaced with --force.
      */
@@ -204,7 +244,7 @@ class InstallCommand extends Command
     {
         $target = base_path('routes/web.php');
 
-        if (File::exists($target) && str_contains(File::get($target), 'RootRedirectController') && ! $this->option('force')) {
+        if (File::exists($target) && str_contains(File::get($target), 'HomeController') && ! $this->option('force')) {
             $this->line('  Skipped (already has the routes): routes/web.php');
 
             return;
@@ -217,21 +257,21 @@ class InstallCommand extends Command
 
     /**
      * The fresh Laravel User model has no roles. It is replaced once with the User model of this
-     * code (HasRoleAccess trait and the extra fields); after that it is yours and only --force replaces it.
+     * code (Spatie HasRoles and the extra fields); after that it is yours and only --force replaces it.
      */
     protected function copyUserModel(string $from): void
     {
         $target = app_path('Models/User.php');
 
-        if (File::exists($target) && str_contains(File::get($target), 'HasRoleAccess') && ! $this->option('force')) {
-            $this->line('  Skipped (already uses HasRoleAccess): app/Models/User.php');
+        if (File::exists($target) && str_contains(File::get($target), 'HasRoles') && ! $this->option('force')) {
+            $this->line('  Skipped (already uses HasRoles): app/Models/User.php');
 
             return;
         }
 
         File::ensureDirectoryExists(dirname($target));
         File::copy($from, $target);
-        $this->line('  app/Models/User.php now uses the HasRoleAccess trait.');
+        $this->line('  app/Models/User.php now uses the HasRoles trait.');
     }
 
     /**
@@ -249,32 +289,11 @@ class InstallCommand extends Command
     }
 
     /**
-     * Spatie must use the copied Role and Permission models (app/Models).
-     * config/permission.php is published and pointed at them.
+     * Publish Spatie's config/permission.php (it keeps Spatie's own Role and Permission models).
      */
-    protected function configurePermissionModels(): void
+    protected function publishPermissionConfig(): void
     {
         $this->callSilently('vendor:publish', ['--tag' => 'permission-config']);
-
-        // Spatie writes the models either as "use Spatie\...\Role;" + "Role::class"
-        // or as "Spatie\...\Role::class": replacing the class name covers both.
-        $file = config_path('permission.php');
-        if (File::exists($file)) {
-            File::put($file, str_replace(
-                ['Spatie\\Permission\\Models\\Role', 'Spatie\\Permission\\Models\\Permission'],
-                ['App\\Models\\Role', 'App\\Models\\Permission'],
-                File::get($file)
-            ));
-            $this->line('  config/permission.php now uses App\\Models\\Role and App\\Models\\Permission.');
-        }
-
-        // The same models for the rest of this run (seeding)
-        config([
-            'permission.models.role' => 'App\\Models\\Role',
-            'permission.models.permission' => 'App\\Models\\Permission',
-        ]);
-        app(PermissionRegistrar::class)->setRoleClass('App\\Models\\Role');
-        app(PermissionRegistrar::class)->setPermissionClass('App\\Models\\Permission');
     }
 
     /**
@@ -332,19 +351,15 @@ class InstallCommand extends Command
 
         $traits = class_uses_recursive($userClass);
 
-        $hasRoleAccess = in_array('App\\Traits\\HasRoleAccess', $traits, true);
         $hasSpatieRoles = in_array('Spatie\\Permission\\Traits\\HasRoles', $traits, true);
 
-        if ($hasRoleAccess) {
-            $this->info("✓ User model [{$userClass}] incorporates HasRoleAccess trait.");
-        } elseif ($hasSpatieRoles) {
+        if ($hasSpatieRoles) {
             $this->info("✓ User model [{$userClass}] incorporates Spatie HasRoles trait.");
         } else {
             $this->newLine();
             $this->warn("! Action Required: User model [{$userClass}] requires role capabilities.");
-            $this->line('  Please add the HasRoleAccess or HasRoles trait to your model:');
-            $this->line('  use App\\Traits\\HasRoleAccess;');
-            $this->line('  // or use Spatie\\Permission\\Traits\\HasRoles;');
+            $this->line('  Please add the HasRoles trait to your model:');
+            $this->line('  use Spatie\\Permission\\Traits\\HasRoles;');
             $this->newLine();
         }
     }

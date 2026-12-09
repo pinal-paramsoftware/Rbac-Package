@@ -44,13 +44,13 @@ The whole file is removed (#41): delete it from your project and see 3b for what
   | `config('rbac-suite.roles.default_user_role')` | `Role::USER` (`'User'`) |
   | `config('rbac-suite.guard')` / `RbacSuite::guard()` | `'web'` |
   | `config('rbac-suite.user_model')` / `RbacSuite::userModel()` | `App\Models\User` |
-  | `RbacSuite::dashboardUrl()` / `routes.dashboard_route` | `route('dashboard')` |
+  | `RbacSuite::dashboardUrl()` / `routes.dashboard_route` | `route('home')` |
   | `config('rbac-suite.mobile_number_regex')` | `MOBILE_NUMBER_REGEX` constant in `LoginController`, `RegisterController`, `UserController` |
   | `rbac-suite.gateways` / `RbacSuite::otpGateway()` | `LoginController::otpGateway()` |
   | `config('rbac-suite.tables.*')` | `protected $table` in each model |
   | `rbac-suite.brand.name` | `config('app.name')` |
 
-- Renamed: `HasRbacUser` → `HasRoleAccess` (update `app/Models/User.php`), `RbacSuiteDatabaseSeeder` → `AccessControlSeeder`, mailer `rbac_smtp` → `otp_smtp`, route name `rbac.root` → `root`, migrations `*_create_rbac_*` / `add_rbac_columns_to_users_table` → `*_create_*` / `add_access_columns_to_users_table` (on an existing database, rename the rows in the `migrations` table too).
+- Renamed: `HasRbacUser` → Spatie `HasRoles` (update `app/Models/User.php`), `RbacSuiteDatabaseSeeder` → `AccessControlSeeder`, mailer `rbac_smtp` → `otp_smtp`, route name `rbac.root` → `root`, migrations `*_create_rbac_*` / `add_rbac_columns_to_users_table` → `*_create_*` / `add_access_columns_to_users_table` (on an existing database, rename the rows in the `migrations` table too).
 
 ### 4. Database
 Write your own migration for these changes, or start from a fresh database.

@@ -23,7 +23,7 @@ class AuthSetting extends Model
 
     public const CODE_REGISTRATION = 'SIGNUP_REGISTRATION';
 
-    public const CODE_SIGNUP_REGISTRATION = 'SIGNUP_REGISTRATION';
+    protected $table = 'authentication_settings';
 
     protected $fillable = [
         'auth_code',
@@ -35,12 +35,11 @@ class AuthSetting extends Model
         'is_active',
     ];
 
-    protected $table = 'authentication_settings';
 
     /**
-     * Helper method to get setting by auth_code.
+     * Helper method to get setting by auth_code
      */
-    public static function getSetting(string $authCode): ?self
+    public static function getSetting($authCode)
     {
         return self::where('auth_code', $authCode)
             ->where('is_enabled', 1)

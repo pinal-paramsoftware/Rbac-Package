@@ -2,11 +2,11 @@
 
 namespace Parth\LaravelRbacSuite\Services;
 
-use Illuminate\Database\Eloquent\Model;
+use Parth\LaravelRbacSuite\Models\AuthSetting;
+use App\Models\User;
+use Parth\LaravelRbacSuite\Models\UserDevice;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
-use Parth\LaravelRbacSuite\Models\AuthSetting;
-use Parth\LaravelRbacSuite\Models\UserDevice;
 
 class DeviceAuthorizationService
 {
@@ -29,7 +29,7 @@ class DeviceAuthorizationService
      *
      * @return array{authorized: bool, message: string, device: ?UserDevice}
      */
-    public function verifyDevice(Request $request, Model $user): array
+    public function verifyDevice(Request $request, User $user): array
     {
         if (! $this->isRestrictionEnabled()) {
             return [
@@ -52,7 +52,7 @@ class DeviceAuthorizationService
         }
 
         $device = UserDevice::query()
-            ->where('user_id', $user->getKey())
+            ->where('user_id', $user->id)
             ->where('device_uuid', $deviceId)
             ->first();
 
@@ -100,13 +100,13 @@ class DeviceAuthorizationService
      *
      * @return array{device: UserDevice, plain_token: string}
      */
-    public function registerDevice(Model $user, string $deviceName, ?string $deviceMac = null, bool $isAuthorized = true): array
+    public function registerDevice(User $user, string $deviceName, ?string $deviceMac = null, bool $isAuthorized = true): array
     {
         $plainToken = Str::random(64);
         $deviceUuid = (string) Str::uuid();
 
         $device = UserDevice::query()->create([
-            'user_id' => $user->getKey(),
+            'user_id' => $user->id,
             'device_uuid' => $deviceUuid,
             'device_name' => $deviceName,
             'device_mac' => $deviceMac !== null ? $this->normalizeMac($deviceMac) : null,

@@ -122,7 +122,7 @@
 
         <!-- CAPTCHA (Conditional) -->
         @php
-            use Parth\LaravelRbacSuite\Models\AuthSetting;
+            use App\Models\AuthSetting;
             $captchaEnabled = AuthSetting::where('auth_code', 'CAPTCHA')
                 ->where('is_enabled', 1)
                 ->where('is_active', 1)

@@ -16,6 +16,7 @@ The numbers (#1, #2, …) point to the entries in [ISSUES.md](ISSUES.md).
 - Encrypted IDs no longer also accept plain numbers (#7).
 
 ### Changed
+- The package code is the code of RABC-laravel: controllers, models, services, views, assets and routes (#45). `/` is now the home page (route `home`); the `dashboard` route, `RootRedirectController` and `VerificationController` are gone. The `Localization` middleware is copied and registered by `rbac:install`.
 - Nothing installed is named after the package (#41): controllers go to `App\Http\Controllers` (no `Rbac\` folder); there is no `config/rbac-suite.php` and no `RbacSuite` helper (the values are constants: `Role::ADMIN`, `Role::USER`, guard `web`, `MOBILE_NUMBER_REGEX`, `LoginController::otpGateway()`); `HasRbacUser` → `HasRoleAccess`, `RbacSuiteDatabaseSeeder` → `AccessControlSeeder`, the `create_rbac_*` migrations → `create_*`, the `rbac_smtp` mailer → `otp_smtp`, route `rbac.root` → `root`.
 - `rbac:install` removes the package at the end (`composer remove`) (#41).
 - One install command: `php artisan rbac:install` (only option: `--force`). It copies everything, migrates and seeds (#9, #11).
@@ -39,6 +40,7 @@ The numbers (#1, #2, …) point to the entries in [ISSUES.md](ISSUES.md).
 - After install, `/` sends guests to `/login` and logged-in users to the dashboard. The route is a plain line in `routes/web.php` (#34).
 
 ### Fixed
+- Admin users can no longer be deleted (403), as in RABC-laravel (#44).
 - Email OTP no longer switches the app's mailer to SMTP. It uses the SMTP saved on the settings page through its own `rbac_smtp` mailer, or the app's own mailer when none is saved (#36).
 - After register, password reset, password confirm and email verify, users go to the `dashboard_route` page instead of `/`. Login, `/` and these pages all use `RbacSuite::dashboardUrl()` (#37).
 - SMTP settings are read with one query. The `Schema::hasTable` / `hasColumn` checks for old column names were removed from `EmailOtpSmtpSettings` and `updateSmtpSettings`, and saving SMTP no longer copies values into `url`, `sender_id` and `template` (#39).

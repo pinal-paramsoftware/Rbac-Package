@@ -9,6 +9,8 @@ class EmailLoginOtp extends Model
 {
     use HasFactory;
 
+    protected $table = 'email_login_otp';
+
     protected $fillable = [
         'challenge_key',
         'user_id',
@@ -28,6 +30,4 @@ class EmailLoginOtp extends Model
         'used_at' => 'datetime',
         'is_used' => 'boolean',
     ];
-
-    protected $table = 'email_login_otp';
 }

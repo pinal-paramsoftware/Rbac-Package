@@ -2,17 +2,10 @@
 
 namespace Parth\LaravelRbacSuite\Http\Controllers;
 
-use Carbon\Carbon;
-use Illuminate\Http\Request;
-use Illuminate\Support\Arr;
-use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Mail;
-use Illuminate\Validation\ValidationException;
 use Parth\LaravelRbacSuite\Models\AuthProviderSetting;
 use Parth\LaravelRbacSuite\Models\AuthSetting;
 use Parth\LaravelRbacSuite\Models\PasswordRule;
+use App\Models\User;
 use Parth\LaravelRbacSuite\Models\UserDevice;
 use Parth\LaravelRbacSuite\Models\UserTwoFactor;
 use Parth\LaravelRbacSuite\Services\DeviceAuthorizationService;
@@ -24,8 +17,15 @@ use Parth\LaravelRbacSuite\Support\MobileOtpSmsConfiguration;
 use Parth\LaravelRbacSuite\Support\MobileOtpSmsSettings;
 use Parth\LaravelRbacSuite\Support\WhatsAppGatewaySettings;
 use Parth\LaravelRbacSuite\Support\WhatsAppOtpConfiguration;
+use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Mail;
+use Illuminate\Validation\ValidationException;
 use PragmaRX\Google2FA\Google2FA;
-use App\Models\User;
 
 class AuthSettingController extends Controller
 {
@@ -719,6 +719,7 @@ class AuthSettingController extends Controller
 
             DB::commit();
 
+
             return response()->json([
                 'result' => true,
                 'message' => 'Two-factor settings updated successfully.',
@@ -994,6 +995,7 @@ class AuthSettingController extends Controller
 
             DB::commit();
 
+
             return response()->json([
                 'result' => true,
                 'message' => 'Authentication settings updated successfully',
@@ -1254,6 +1256,7 @@ class AuthSettingController extends Controller
             ]);
             $setting->save();
         }
+
 
         return response()->json([
             'result' => true,
@@ -1529,5 +1532,4 @@ class AuthSettingController extends Controller
             ], 500);
         }
     }
-
 }

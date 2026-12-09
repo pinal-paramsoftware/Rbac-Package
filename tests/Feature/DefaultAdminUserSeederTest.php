@@ -10,8 +10,8 @@ use Illuminate\Support\Facades\Hash;
 use Parth\LaravelRbacSuite\Database\Seeders\DefaultAdminUserSeeder;
 use Parth\LaravelRbacSuite\Database\Seeders\AccessControlSeeder;
 use Parth\LaravelRbacSuite\Database\Seeders\RolePermissionSeeder;
-use Parth\LaravelRbacSuite\Models\Permission;
-use Parth\LaravelRbacSuite\Models\Role;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 use Parth\LaravelRbacSuite\Tests\TestCase;
 
 class DefaultAdminUserSeederTest extends TestCase

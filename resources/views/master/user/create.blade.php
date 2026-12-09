@@ -194,21 +194,19 @@
 @section('script')
     <script>
         $(document).ready(function() {
-            if (typeof notificationToastCustom === 'function') {
-                @if ($errors->any())
-                    @foreach ($errors->all() as $error)
-                        notificationToastCustom('error', @json($error));
-                    @endforeach
-                @endif
+            @if ($errors->any())
+                @foreach ($errors->all() as $error)
+                    notificationToastCustom('error', @json($error));
+                @endforeach
+            @endif
 
-                @if (session('error'))
-                    notificationToastCustom('error', @json(session('error')));
-                @endif
+            @if (session('error'))
+                notificationToastCustom('error', @json(session('error')));
+            @endif
 
-                @if (session('success'))
-                    notificationToastCustom('success', @json(session('success')));
-                @endif
-            }
+            @if (session('success'))
+                notificationToastCustom('success', @json(session('success')));
+            @endif
         });
     </script>
 @endsection

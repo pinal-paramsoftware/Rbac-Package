@@ -2,9 +2,12 @@
 
 namespace Parth\LaravelRbacSuite\Http\Controllers\Auth;
 
+use Parth\LaravelRbacSuite\Http\Controllers\Controller;
+use Parth\LaravelRbacSuite\Models\AuthSetting;
+use Parth\LaravelRbacSuite\Models\PasswordRule;
+use App\Models\User;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Contracts\Validation\Validator as ValidatorContract;
-use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Auth\RegistersUsers;
 use Illuminate\Http\JsonResponse;
@@ -16,14 +19,21 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
-use Parth\LaravelRbacSuite\Http\Controllers\Controller;
-use Parth\LaravelRbacSuite\Models\AuthSetting;
-use Parth\LaravelRbacSuite\Models\PasswordRule;
-use Parth\LaravelRbacSuite\Models\Role;
-use App\Models\User;
+use Spatie\Permission\Models\Role;
 
 class RegisterController extends Controller
 {
+    /*
+    |--------------------------------------------------------------------------
+    | Register Controller
+    |--------------------------------------------------------------------------
+    |
+    | This controller handles the registration of new users as well as their
+    | validation and creation. By default this controller uses a trait to
+    | provide this functionality without requiring any additional code.
+    |
+    */
+
     use RegistersUsers;
 
     // Valid mobile number: optional +, then 8 to 15 digits, not starting with 0
@@ -31,11 +41,10 @@ class RegisterController extends Controller
 
     /**
      * Where to redirect users after registration.
+     *
+     * @var string
      */
-    public function redirectTo(): string
-    {
-        return route('dashboard');
-    }
+    protected $redirectTo = '/';
 
     /**
      * Create a new controller instance.
@@ -174,8 +183,6 @@ class RegisterController extends Controller
             $data['name'] = trim($data['name']);
         }
 
-        $userModel = User::class;
-
         return Validator::make($data, [
             'name' => ['required', 'string', 'max:255'],
             'email' => [
@@ -183,12 +190,12 @@ class RegisterController extends Controller
                 'string',
                 'email',
                 'max:255',
-                function ($attribute, $value, $fail) use ($userModel) {
+                function ($attribute, $value, $fail) {
                     if (! is_string($value) || trim($value) === '') {
                         return;
                     }
                     $normalized = strtolower(trim($value));
-                    if ($userModel::whereRaw('LOWER(email) = ?', [$normalized])->exists()) {
+                    if (User::whereRaw('LOWER(email) = ?', [$normalized])->exists()) {
                         $fail('This email address is already registered.');
                     }
                 },
@@ -197,7 +204,7 @@ class RegisterController extends Controller
                 'required',
                 'string',
                 'regex:'.static::MOBILE_NUMBER_REGEX,
-                function ($attribute, $value, $fail) use ($userModel) {
+                function ($attribute, $value, $fail) {
                     if (! is_string($value) || trim($value) === '') {
                         return;
                     }
@@ -205,7 +212,7 @@ class RegisterController extends Controller
                     // the same number with or without the leading +
                     $digits = ltrim($trimmed, '+');
 
-                    if ($userModel::whereIn('mobile_number', [$digits, '+'.$digits])->exists()) {
+                    if (User::whereIn('mobile_number', [$digits, '+'.$digits])->exists()) {
                         $fail('This mobile number is already registered.');
                     }
                 },
@@ -226,20 +233,17 @@ class RegisterController extends Controller
      *
      * @param  array<string, mixed>  $data
      */
-    protected function create(array $data): Model
+    protected function create(array $data): User
     {
         return DB::transaction(function () use ($data) {
-            $defaultRoleName = Role::USER;
-            $role = Role::where('name', $defaultRoleName)->first()
-                ?? Role::where('name', 'user')->first()
-                ?? Role::where('name', 'User')->first();
+            $role = Role::where('guard_name', 'web')->where('name', 'user')->first()
+                ?? Role::where('guard_name', 'web')->where('name', 'User')->first();
 
             if (! $role) {
                 throw new \RuntimeException('Default user role is not configured.');
             }
 
-            $userModel = User::class;
-            $user = $userModel::create([
+            $user = User::create([
                 'name' => trim((string) $data['name']),
                 'email' => strtolower(trim((string) $data['email'])),
                 'mobile_number' => trim((string) $data['mobile_number']),
@@ -247,9 +251,7 @@ class RegisterController extends Controller
                 'is_active' => true,
             ]);
 
-            if (method_exists($user, 'assignRole')) {
-                $user->assignRole($role);
-            }
+            $user->assignRole($role);
 
             return $user;
         });

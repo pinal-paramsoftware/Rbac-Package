@@ -2,11 +2,11 @@
 
 namespace Parth\LaravelRbacSuite\Services;
 
+use Parth\LaravelRbacSuite\Contracts\OtpGateway;
+use Parth\LaravelRbacSuite\Support\MobileOtpSmsSettings;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use Parth\LaravelRbacSuite\Contracts\OtpGateway;
-use Parth\LaravelRbacSuite\Support\MobileOtpSmsSettings;
 
 class MobileOtpSmsGatewayService implements OtpGateway
 {

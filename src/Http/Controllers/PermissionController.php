@@ -2,23 +2,21 @@
 
 namespace Parth\LaravelRbacSuite\Http\Controllers;
 
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\View\View;
-use Parth\LaravelRbacSuite\Models\Permission;
-use Parth\LaravelRbacSuite\Models\Role;
-use Parth\LaravelRbacSuite\Traits\ResolvesEncryptedId;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 
+// Manages permissions for role-based access control (module-operation format)
 class PermissionController extends Controller
 {
-    use ResolvesEncryptedId;
-
-    /**
-     * List all permissions.
-     */
+    // List all permissions
     public function index(): View
     {
         $permissions = Permission::get();
@@ -26,17 +24,13 @@ class PermissionController extends Controller
         return view('permissions.index', compact('permissions'));
     }
 
-    /**
-     * Show permission creation form.
-     */
+    // Show permission creation form
     public function create(): View
     {
         return view('permissions.create');
     }
 
-    /**
-     * Create permissions for a module with multiple operations.
-     */
+    // Create permissions for a module with multiple operations
     public function store(Request $request): RedirectResponse|JsonResponse
     {
         $request->validate([
@@ -65,15 +59,13 @@ class PermissionController extends Controller
         DB::beginTransaction();
 
         try {
-            $adminRoleName = Role::ADMIN;
-            $adminRole = Role::whereRaw('LOWER(name) = ?', [strtolower($adminRoleName)])->first();
-            $guardName = 'web';
+            $adminRole = Role::whereRaw('LOWER(name) = ?', ['admin'])->first();
             $createdPermissions = [];
 
             // Create permission for each operation and assign to admin
             foreach ($operations as $operation) {
                 $name = $permissionName.'-'.trim((string) $operation);
-                $permission = Permission::firstOrCreate(['name' => $name, 'guard_name' => $guardName]);
+                $permission = Permission::firstOrCreate(['name' => $name, 'guard_name' => 'web']);
 
                 if ($adminRole && ! $adminRole->hasPermissionTo($permission)) {
                     $adminRole->givePermissionTo($permission);
@@ -108,16 +100,16 @@ class PermissionController extends Controller
                 ], 500);
             }
 
-            return redirect()->back()->withInput()->with('error', $errorMsg);
+            return redirect()->back()
+                ->withInput()
+                ->with('error', $errorMsg);
         }
     }
 
-    /**
-     * Show permission edit form with operations.
-     */
+    // Show permission edit form with operations
     public function edit(string|int $id): View
     {
-        $permission = $this->resolvePermissionModel($id);
+        $permission = $this->resolvePermission($id);
 
         $parts = explode('-', $permission->name);
         $operation = array_pop($parts);
@@ -131,12 +123,10 @@ class PermissionController extends Controller
         return view('permissions.edit', compact('permission', 'baseName', 'operation', 'operations'));
     }
 
-    /**
-     * Update permission module and operations with assignment validation.
-     */
+    // Update permission module and operations with assignment validation
     public function update(Request $request, Permission|string|int $id): RedirectResponse|JsonResponse
     {
-        $permission = $this->resolvePermissionModel($id);
+        $permission = $this->resolvePermission($id);
 
         $request->validate([
             'name' => 'required|string|max:255',
@@ -214,14 +204,12 @@ class PermissionController extends Controller
             }
 
             // Create new permissions and assign to admin role
-            $adminRoleName = Role::ADMIN;
-            $adminRole = Role::whereRaw('LOWER(name) = ?', [strtolower($adminRoleName)])->first();
-            $guardName = 'web';
+            $adminRole = Role::whereRaw('LOWER(name) = ?', ['admin'])->first();
             $updatedPermissions = [];
 
             foreach ($operations as $operation) {
                 $name = $newBaseName.'-'.$operation;
-                $newPerm = Permission::firstOrCreate(['name' => $name, 'guard_name' => $guardName]);
+                $newPerm = Permission::firstOrCreate(['name' => $name, 'guard_name' => 'web']);
 
                 if ($adminRole && ! $adminRole->hasPermissionTo($newPerm)) {
                     $adminRole->givePermissionTo($newPerm);
@@ -256,16 +244,16 @@ class PermissionController extends Controller
                 ], 500);
             }
 
-            return redirect()->back()->withInput()->with('error', $errorMsg);
+            return redirect()->back()
+                ->withInput()
+                ->with('error', $errorMsg);
         }
     }
 
-    /**
-     * Delete permission and all related operations if not assigned.
-     */
+    // Delete permission and all related operations if not assigned
     public function destroy(Request $request, Permission|string|int $id): RedirectResponse|JsonResponse
     {
-        $permission = $this->resolvePermissionModel($id);
+        $permission = $this->resolvePermission($id);
 
         $parts = explode('-', $permission->name);
         $operation = array_pop($parts);
@@ -322,43 +310,39 @@ class PermissionController extends Controller
         }
     }
 
-    /**
-     * Display a permission.
-     */
+    // Display a permission
     public function show(Permission|string|int $id): View
     {
-        $permission = $this->resolvePermissionModel($id);
+        $permission = $this->resolvePermission($id);
 
         return view('permissions.show', compact('permission'));
     }
 
-    /**
-     * Resolve encrypted, numeric, or model instance.
-     */
-    protected function resolvePermissionModel(Permission|string|int $permission): Permission
+    // Resolve encrypted ID or model instance (a plain number gives 404)
+    protected function resolvePermission(Permission|string|int $permission): Permission
     {
         if ($permission instanceof Permission) {
             return $permission;
         }
 
-        $id = $this->resolveEncryptedId($permission, 'permission');
+        try {
+            $id = Crypt::decrypt($permission);
 
-        return Permission::findOrFail($id);
+            return Permission::findOrFail((int) $id);
+        } catch (DecryptException) {
+            abort(404, 'Invalid permission identifier.');
+        }
     }
 
-    /**
-     * Check if permission is assigned to users or non-admin roles.
-     */
+    // Check if permission is assigned to users or non-admin roles
     protected function isAssignedToNonAdmin(Permission $permission): bool
     {
         if ($permission->users()->exists()) {
             return true;
         }
 
-        $adminRoleName = strtolower(Role::ADMIN);
-
         return $permission->roles()
-            ->whereRaw('LOWER(name) != ?', [$adminRoleName])
+            ->whereRaw('LOWER(name) != ?', ['admin'])
             ->exists();
     }
 }

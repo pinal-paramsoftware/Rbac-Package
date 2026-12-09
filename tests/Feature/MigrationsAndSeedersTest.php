@@ -12,8 +12,8 @@ use Parth\LaravelRbacSuite\Database\Seeders\AccessControlSeeder;
 use Parth\LaravelRbacSuite\Models\AuthProviderSetting;
 use Parth\LaravelRbacSuite\Models\AuthSetting;
 use Parth\LaravelRbacSuite\Models\PasswordRule;
-use Parth\LaravelRbacSuite\Models\Permission;
-use Parth\LaravelRbacSuite\Models\Role;
+use Spatie\Permission\Models\Permission;
+use Spatie\Permission\Models\Role;
 use Parth\LaravelRbacSuite\Tests\TestCase;
 
 class MigrationsAndSeedersTest extends TestCase
@@ -119,7 +119,7 @@ class MigrationsAndSeedersTest extends TestCase
         // 2. Authentication Settings verification
         $this->assertEquals(7, AuthSetting::count());
         $this->assertTrue(AuthSetting::where('auth_code', AuthSetting::CODE_EMAIL_OTP)->exists());
-        $this->assertTrue(AuthSetting::where('auth_code', AuthSetting::CODE_SIGNUP_REGISTRATION)->exists());
+        $this->assertTrue(AuthSetting::where('auth_code', AuthSetting::CODE_REGISTRATION)->exists());
 
         // 3. Password Rules verification
         $this->assertEquals(5, PasswordRule::count());

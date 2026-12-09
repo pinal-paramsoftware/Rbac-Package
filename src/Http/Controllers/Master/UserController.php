@@ -2,7 +2,12 @@
 
 namespace Parth\LaravelRbacSuite\Http\Controllers\Master;
 
+use Parth\LaravelRbacSuite\Http\Controllers\Controller;
+use Parth\LaravelRbacSuite\Models\PasswordRule;
+use App\Models\User;
+use Parth\LaravelRbacSuite\Rules\ConfiguredPasswordRule;
 use Exception;
+use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,17 +18,13 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
-use Parth\LaravelRbacSuite\Http\Controllers\Controller;
-use Parth\LaravelRbacSuite\Models\PasswordRule;
-use Parth\LaravelRbacSuite\Rules\ConfiguredPasswordRule;
-use Parth\LaravelRbacSuite\Models\Role;
-use Parth\LaravelRbacSuite\Traits\ResolvesEncryptedId;
+use Spatie\Permission\Models\Role;
 use Yajra\DataTables\Facades\DataTables;
-use App\Models\User;
 
 class UserController extends Controller
 {
-    use ResolvesEncryptedId;
+    // Only an admin can see or give this role
+    protected const ADMIN_ROLE = 'Admin';
 
     // Valid mobile number: optional +, then 8 to 15 digits, not starting with 0
     protected const MOBILE_NUMBER_REGEX = '/^\+?[1-9]\d{7,14}$/';
@@ -34,10 +35,15 @@ class UserController extends Controller
     public function index(Request $request): View|JsonResponse
     {
         if ($request->ajax()) {
-            $userClass = User::class;
-            // deleted (soft-deleted) users are left out by the SoftDeletes scope
-            $users = $userClass::with('roles')
-                ->select(['id', 'name', 'email', 'mobile_number', 'is_active', 'created_at']);
+            $users = User::with('roles')
+                ->select([
+                    'id',
+                    'name',
+                    'email',
+                    'mobile_number',
+                    'is_active',
+                    'created_at',
+                ]);
 
             // the logged-in user's rights are the same for every row: check them once here
             $viewer = auth()->user();
@@ -49,7 +55,7 @@ class UserController extends Controller
 
             return DataTables::of($users)
                 ->addIndexColumn()
-                ->addColumn('role', function ($user) {
+                ->addColumn('role', function (User $user) {
                     $roles = $user->roles->pluck('name');
                     if ($roles->isEmpty()) {
                         return '<span class="badge bg-secondary">No Role</span>';
@@ -59,8 +65,11 @@ class UserController extends Controller
                         return '<span class="badge bg-info me-1">'.e($role).'</span>';
                     })->implode(' ');
                 })
-                ->addColumn('status', function ($user) use ($canEdit) {
-                    // roles are eager-loaded, so this needs no query
+                ->addColumn('status', function (User $user) use ($canEdit) {
+                    if ($user->trashed()) {
+                        return '<span class="badge bg-secondary">Deleted</span>';
+                    }
+
                     $isAdmin = $user->isAdmin();
                     $isDisabled = $isAdmin || ! $canEdit;
                     $isActive = (bool) $user->is_active;
@@ -105,18 +114,18 @@ class UserController extends Controller
                 })
                 ->filterColumn('status', function ($query, $keyword) {
                     if (stripos($keyword, 'act') !== false && stripos($keyword, 'inact') === false) {
-                        $query->where('is_active', true);
+                        $query->where('users.is_active', true);
                     } elseif (stripos($keyword, 'inact') !== false) {
-                        $query->where('is_active', false);
+                        $query->where('users.is_active', false);
                     }
                 })
-                ->editColumn('created_at', function ($user) {
+                ->editColumn('created_at', function (User $user) {
                     return $user->created_at ? $user->created_at->format('d M Y, h:i A') : '-';
                 })
-                ->editColumn('mobile_number', function ($user) {
+                ->editColumn('mobile_number', function (User $user) {
                     return $user->mobile_number ?: '-';
                 })
-                ->addColumn('action', function ($user) use ($viewerIsAdmin, $canView, $canEdit, $canChangePassword, $canDelete) {
+                ->addColumn('action', function (User $user) use ($viewerIsAdmin, $canView, $canEdit, $canChangePassword, $canDelete) {
                     $actions = '<div class="d-flex justify-content-center align-items-center gap-1">';
                     // URLs carry the encrypted ID, never the plain number
                     $encryptedId = Crypt::encrypt($user->id);
@@ -177,14 +186,13 @@ class UserController extends Controller
      */
     public function create(): View
     {
-        $userClass = User::class;
-        $user = new $userClass;
+        $user = new User;
         $user->is_active = true;
         $roles = Role::orderBy('name')->get();
 
         // Only Admin can see the Admin role in the dropdown
         if (! auth()->user()->isAdmin()) {
-            $roles = $roles->reject(fn ($role) => strcasecmp($role->name, Role::ADMIN) === 0);
+            $roles = $roles->reject(fn ($role) => strcasecmp($role->name, static::ADMIN_ROLE) === 0);
         }
         $isEdit = false;
         $selectedRole = '';
@@ -197,9 +205,6 @@ class UserController extends Controller
      */
     public function store(Request $request): RedirectResponse|JsonResponse
     {
-        $userClass = User::class;
-        $userTable = (new $userClass)->getTable();
-
         $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'email' => [
@@ -207,7 +212,7 @@ class UserController extends Controller
                 'string',
                 'email',
                 'max:255',
-                Rule::unique($userTable, 'email'),
+                Rule::unique('users', 'email'),
             ],
             'mobile_number' => [
                 'nullable',
@@ -227,14 +232,14 @@ class UserController extends Controller
         ]);
 
         // Only Admin can make a new Admin user
-        if (! auth()->user()->isAdmin() && strcasecmp($request->input('role'), Role::ADMIN) === 0) {
+        if (! auth()->user()->isAdmin() && strcasecmp($request->input('role'), static::ADMIN_ROLE) === 0) {
             throw ValidationException::withMessages(['role' => 'Only Admin can assign the Admin role.']);
         }
 
         DB::beginTransaction();
 
         try {
-            $user = $userClass::create([
+            $user = User::create([
                 'name' => trim((string) $request->input('name')),
                 'email' => strtolower(trim((string) $request->input('email'))),
                 'mobile_number' => $request->filled('mobile_number') ? trim((string) $request->input('mobile_number')) : null,
@@ -282,10 +287,9 @@ class UserController extends Controller
      */
     public function show(Request $request, string|int $id): JsonResponse|View
     {
-        $userId = $this->resolveEncryptedId($id, 'user');
-        $userClass = User::class;
-
-        $user = $userClass::with(['roles', 'creator', 'updater', 'passwordUpdater'])
+        $userId = $this->resolveUserId($id);
+        $user = User::withTrashed()
+            ->with(['roles', 'creator', 'updater', 'passwordUpdater'])
             ->findOrFail($userId);
 
         if ($request->ajax() || $request->wantsJson()) {
@@ -299,7 +303,7 @@ class UserController extends Controller
                     'address' => $user->address ?: '-',
                     'roles' => $user->roles->pluck('name')->toArray(),
                     'is_active' => (bool) $user->is_active,
-                    'status' => $user->is_active ? 'Active' : 'Inactive',
+                    'status' => $user->trashed() ? 'Deleted' : ($user->is_active ? 'Active' : 'Inactive'),
                     'created_at' => $user->created_at ? $user->created_at->format('d M Y, h:i A') : '-',
                     'updated_at' => $user->updated_at ? $user->updated_at->format('d M Y, h:i A') : '-',
                     'created_by' => $user->creator ? $user->creator->name : '-',
@@ -324,21 +328,18 @@ class UserController extends Controller
      */
     public function edit(string|int $id): View
     {
-        $userId = $this->resolveEncryptedId($id, 'user');
-        $userClass = User::class;
-        $user = $userClass::with('roles')->findOrFail($userId);
+        $userId = $this->resolveUserId($id);
+        $user = User::with('roles')->findOrFail($userId);
         // Only Admin can change an Admin account
         if ($user->isAdmin() && ! auth()->user()->isAdmin()) {
             abort(403, 'Only Admin can change an Admin account.');
         }
-
         $roles = Role::orderBy('name')->get();
 
         // Only Admin can see the Admin role in the dropdown
         if (! auth()->user()->isAdmin()) {
-            $roles = $roles->reject(fn ($role) => strcasecmp($role->name, Role::ADMIN) === 0);
+            $roles = $roles->reject(fn ($role) => strcasecmp($role->name, static::ADMIN_ROLE) === 0);
         }
-
         $isEdit = true;
         $selectedRole = $user->roles->first()?->name ?? '';
 
@@ -350,16 +351,13 @@ class UserController extends Controller
      */
     public function update(Request $request, string|int $id): RedirectResponse|JsonResponse
     {
-        $userId = $this->resolveEncryptedId($id, 'user');
-        $userClass = User::class;
-        $user = $userClass::with('roles')->findOrFail($userId);
+        $userId = $this->resolveUserId($id);
+        $user = User::with('roles')->findOrFail($userId);
         // Only Admin can change an Admin account
         if ($user->isAdmin() && ! auth()->user()->isAdmin()) {
             abort(403, 'Only Admin can change an Admin account.');
         }
-
-        $userTable = $user->getTable();
-        $isTargetAdmin = method_exists($user, 'isAdmin') ? $user->isAdmin() : false;
+        $isTargetAdmin = $user->isAdmin();
 
         $rules = [
             'name' => ['required', 'string', 'max:255'],
@@ -368,7 +366,7 @@ class UserController extends Controller
                 'string',
                 'email',
                 'max:255',
-                Rule::unique($userTable, 'email')->ignore($user->id),
+                Rule::unique('users', 'email')->ignore($user->id),
             ],
             'mobile_number' => [
                 'nullable',
@@ -382,11 +380,6 @@ class UserController extends Controller
         // Non-admin users require role validation
         if (! $isTargetAdmin) {
             $rules['role'] = ['required', 'string', 'exists:roles,name'];
-        }
-
-        // Only Admin can make another user Admin
-        if (! auth()->user()->isAdmin() && strcasecmp((string) $request->input('role'), Role::ADMIN) === 0) {
-            throw ValidationException::withMessages(['role' => 'Only Admin can assign the Admin role.']);
         }
 
         if ($request->filled('password')) {
@@ -405,6 +398,11 @@ class UserController extends Controller
             'role.exists' => 'The selected role is invalid.',
             'is_active.boolean' => 'The active status must be Active or Inactive.',
         ]);
+
+        // Only Admin can give the Admin role
+        if (! auth()->user()->isAdmin() && strcasecmp((string) $request->input('role'), static::ADMIN_ROLE) === 0) {
+            throw ValidationException::withMessages(['role' => 'Only Admin can assign the Admin role.']);
+        }
 
         DB::beginTransaction();
 
@@ -465,9 +463,8 @@ class UserController extends Controller
      */
     public function destroy(Request $request, string|int $id): RedirectResponse|JsonResponse
     {
-        $userId = $this->resolveEncryptedId($id, 'user');
-        $userClass = User::class;
-        $user = $userClass::findOrFail($userId);
+        $userId = $this->resolveUserId($id);
+        $user = User::findOrFail($userId);
 
         if (auth()->check() && (int) auth()->id() === (int) $user->id) {
             if ($request->ajax() || $request->wantsJson()) {
@@ -478,6 +475,18 @@ class UserController extends Controller
             }
 
             return redirect()->back()->with('error', 'You cannot delete your own account.');
+        }
+
+        // Admin accounts can never be deleted (the list also hides their Delete button)
+        if ($user->isAdmin()) {
+            if ($request->ajax() || $request->wantsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Admin users cannot be deleted.',
+                ], 403);
+            }
+
+            abort(403, 'Admin users cannot be deleted.');
         }
 
         $user->delete();
@@ -495,13 +504,12 @@ class UserController extends Controller
     }
 
     /**
-     * Change a user's password (Administrator action via sidebar/offcanvas).
+     * Change a user's password (Administrator action via sidebar).
      */
     public function changePassword(Request $request, string|int $id): JsonResponse
     {
-        $userId = $this->resolveEncryptedId($id, 'user');
-        $userClass = User::class;
-        $user = $userClass::findOrFail($userId);
+        $userId = $this->resolveUserId($id);
+        $user = User::findOrFail($userId);
 
         // Only Admin can change an Admin's password
         if ($user->isAdmin() && ! auth()->user()->isAdmin()) {
@@ -548,9 +556,8 @@ class UserController extends Controller
      */
     public function toggleStatus(Request $request, string|int $id): JsonResponse
     {
-        $userId = $this->resolveEncryptedId($id, 'user');
-        $userClass = User::class;
-        $user = $userClass::findOrFail($userId);
+        $userId = $this->resolveUserId($id);
+        $user = User::findOrFail($userId);
 
         if (! auth()->user()?->can('user-edit')) {
             return response()->json([
@@ -560,7 +567,7 @@ class UserController extends Controller
         }
 
         // Admin role restriction: Admin users cannot be activated or deactivated
-        if (method_exists($user, 'isAdmin') && $user->isAdmin()) {
+        if ($user->isAdmin()) {
             return response()->json([
                 'success' => false,
                 'message' => 'Admin users cannot be activated or deactivated.',
@@ -586,5 +593,18 @@ class UserController extends Controller
             'status_label' => $newStatus ? 'Active' : 'Inactive',
             'user_id' => $user->id,
         ]);
+    }
+
+    /**
+     * Resolve string or encrypted ID to integer user ID.
+     */
+    protected function resolveUserId(string|int $id): int
+    {
+        // only encrypted IDs are accepted: a plain number gives 404
+        try {
+            return (int) Crypt::decrypt($id);
+        } catch (DecryptException) {
+            abort(404, 'Invalid user identifier.');
+        }
     }
 }

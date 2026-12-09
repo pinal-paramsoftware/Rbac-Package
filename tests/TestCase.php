@@ -5,8 +5,6 @@ namespace Parth\LaravelRbacSuite\Tests;
 use Composer\Autoload\ClassLoader;
 use Illuminate\Support\Facades\Process;
 use Illuminate\Support\Facades\Schema;
-use Parth\LaravelRbacSuite\Models\Permission;
-use Parth\LaravelRbacSuite\Models\Role;
 use Parth\LaravelRbacSuite\RbacSuiteServiceProvider;
 use Parth\LaravelRbacSuite\Tests\Fixtures\User;
 use PragmaRX\Google2FALaravel\ServiceProvider as Google2FAServiceProvider;
@@ -185,10 +183,6 @@ abstract class TestCase extends PackageBaseTestCase
         // would copy into a project, the config file, the views and the Spatie models.
         $app['config']->set('auth-pipeline', require dirname(__DIR__).'/config/auth-pipeline.php');
         $app['config']->push('view.paths', dirname(__DIR__).'/resources/views');
-        $app['config']->set('permission.models', [
-            'role' => Role::class,
-            'permission' => Permission::class,
-        ]);
     }
 
     /**

@@ -2,7 +2,21 @@
 
 namespace Parth\LaravelRbacSuite\Http\Controllers\Auth;
 
-use Illuminate\Database\Eloquent\Model;
+use Parth\LaravelRbacSuite\Contracts\OtpGateway;
+use Parth\LaravelRbacSuite\Services\MobileOtpSmsGatewayService;
+use Parth\LaravelRbacSuite\Services\WhatsAppOtpGatewayService;
+use Parth\LaravelRbacSuite\Http\Controllers\Controller;
+use Parth\LaravelRbacSuite\Models\AuthSetting;
+use Parth\LaravelRbacSuite\Models\EmailLoginOtp;
+use App\Models\User;
+use Parth\LaravelRbacSuite\Models\UserTwoFactor;
+use Parth\LaravelRbacSuite\Services\DeviceAuthorizationService;
+use Parth\LaravelRbacSuite\Support\CaptchaConfiguration;
+use Parth\LaravelRbacSuite\Support\CaptchaSettings;
+use Parth\LaravelRbacSuite\Support\EmailOtpMailConfiguration;
+use Parth\LaravelRbacSuite\Support\EmailOtpSmtpSettings;
+use Parth\LaravelRbacSuite\Support\MobileOtpSmsConfiguration;
+use Parth\LaravelRbacSuite\Support\WhatsAppOtpConfiguration;
 use Illuminate\Foundation\Auth\AuthenticatesUsers;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -13,33 +27,14 @@ use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
 use Illuminate\Support\Facades\RateLimiter;
-use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Session;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
-use Parth\LaravelRbacSuite\Http\Controllers\Controller;
-use Parth\LaravelRbacSuite\Models\AuthSetting;
-use Parth\LaravelRbacSuite\Models\EmailLoginOtp;
-use Parth\LaravelRbacSuite\Models\UserTwoFactor;
-use Parth\LaravelRbacSuite\Contracts\OtpGateway;
-use Parth\LaravelRbacSuite\Services\DeviceAuthorizationService;
-use Parth\LaravelRbacSuite\Services\MobileOtpSmsGatewayService;
-use Parth\LaravelRbacSuite\Services\WhatsAppOtpGatewayService;
-use Parth\LaravelRbacSuite\Support\CaptchaConfiguration;
-use Parth\LaravelRbacSuite\Support\CaptchaSettings;
-use Parth\LaravelRbacSuite\Support\EmailOtpMailConfiguration;
-use Parth\LaravelRbacSuite\Support\EmailOtpSmtpSettings;
-use Parth\LaravelRbacSuite\Support\MobileOtpSmsConfiguration;
-use Parth\LaravelRbacSuite\Support\WhatsAppOtpConfiguration;
 use PragmaRX\Google2FA\Google2FA;
-use App\Models\User;
 
 class LoginController extends Controller
 {
     use AuthenticatesUsers;
-
-    // Valid mobile number: optional +, then 8 to 15 digits, not starting with 0
-    protected const MOBILE_NUMBER_REGEX = '/^\+?[1-9]\d{7,14}$/';
 
     protected const CAPTCHA_SESSION_KEY = 'captcha_challenge';
 
@@ -47,12 +42,10 @@ class LoginController extends Controller
 
     protected const TWO_FACTOR_CHALLENGE_SESSION_KEY = 'twofa_challenge';
 
-    protected $redirectTo = '/otp-verify';
+    // Valid mobile number: optional +, then 8 to 15 digits, not starting with 0
+    protected const MOBILE_NUMBER_REGEX = '/^\+?[1-9]\d{7,14}$/';
 
-    protected function authView(string $viewName, array $data = [])
-    {
-        return view($viewName, $data);
-    }
+    protected $redirectTo = '/otp-verify';
 
     protected Google2FA $google2fa;
 
@@ -69,7 +62,7 @@ class LoginController extends Controller
      */
     protected function loggedOut(Request $request)
     {
-        return Route::has('login') ? redirect()->route('login') : redirect('/login');
+        return redirect()->route('login');
     }
 
     public function showLoginForm()
@@ -439,7 +432,7 @@ class LoginController extends Controller
         $secondsLeft = $canResend ? 0 : now()->diffInSeconds($challenge->resend_available_at);
         $expiresInSeconds = max(0, now()->diffInSeconds($challenge->expiry_time, false));
 
-        return $this->authView('auth.otp-verify', [
+        return view('auth.otp-verify', [
             'email' => $maskedEmail,
             'canResend' => $canResend,
             'secondsLeft' => $secondsLeft,
@@ -676,7 +669,7 @@ class LoginController extends Controller
             }
         }
 
-        return $this->authView('auth.mobile-otp-verify');
+        return view('auth.mobile-otp-verify');
     }
 
     public function resendMobileOtp(Request $request)
@@ -887,7 +880,7 @@ class LoginController extends Controller
             }
         }
 
-        return $this->authView('auth.whatsapp-otp-verify');
+        return view('auth.whatsapp-otp-verify');
     }
 
     public function resendWhatsAppOtp(Request $request)
@@ -1120,7 +1113,7 @@ class LoginController extends Controller
         $secret = $this->google2fa->generateSecretKey();
         session(['twofa_secret' => $secret]);
 
-        return $this->authView('auth.two-factor-setup', [
+        return view('auth.two-factor-setup', [
             'user' => $user,
             'secret' => $secret,
             'qrCodeUrl' => $this->generateQRCode($user, $secret),
@@ -1141,7 +1134,7 @@ class LoginController extends Controller
             }
         }
 
-        return $this->authView('auth.two-factor-verify', [
+        return view('auth.two-factor-verify', [
             'user' => $user,
         ]);
     }
@@ -1333,7 +1326,7 @@ class LoginController extends Controller
         return $setting !== null && (int) $setting->is_enabled === 1;
     }
 
-    protected function issueOtpChallenge(Model $user, string $authCode, bool $enforceResendWindow): array
+    protected function issueOtpChallenge(User $user, string $authCode, bool $enforceResendWindow): array
     {
         $challengeKey = $this->otpChallengeKey($user->id, $authCode);
         $now = now();
@@ -1466,7 +1459,7 @@ class LoginController extends Controller
             ]);
     }
 
-    protected function sendEmailOtp(Model $user, string $otp): void
+    protected function sendEmailOtp(User $user, string $otp): void
     {
         $email = $this->getUserEmail($user);
         if ($email === '') {
@@ -1532,12 +1525,12 @@ class LoginController extends Controller
         return $maskedUsername.'@'.$maskedDomain;
     }
 
-    protected function getUserEmail(Model $user): string
+    protected function getUserEmail(User $user): string
     {
         return (string) ($user->Email ?? $user->email ?? '');
     }
 
-    protected function getOtpRecipientIdentifier(Model $user, string $authCode): string
+    protected function getOtpRecipientIdentifier(User $user, string $authCode): string
     {
         if (in_array($authCode, [AuthSetting::CODE_MOBILE_OTP, AuthSetting::CODE_WHATSAPP_OTP], true)) {
             return $this->getUserMobileNumber($user);
@@ -1546,7 +1539,7 @@ class LoginController extends Controller
         return $this->getUserEmail($user);
     }
 
-    protected function getUserMobileNumber(Model $user): string
+    protected function getUserMobileNumber(User $user): string
     {
         $mobile = (string) ($user->mobile_number ?? $user->MobileNumber ?? '');
 
@@ -1556,7 +1549,7 @@ class LoginController extends Controller
     /**
      * @return array{valid: bool, message: string}
      */
-    protected function validateMobileOtpReadiness(Model $user): array
+    protected function validateMobileOtpReadiness(User $user): array
     {
         $mobileNumber = $this->getUserMobileNumber($user);
         if ($mobileNumber === '') {
@@ -1594,7 +1587,7 @@ class LoginController extends Controller
     /**
      * @return array{valid: bool, message: string}
      */
-    protected function validateWhatsAppOtpReadiness(Model $user): array
+    protected function validateWhatsAppOtpReadiness(User $user): array
     {
         $mobileNumber = $this->getUserMobileNumber($user);
         if ($mobileNumber === '') {
@@ -1632,7 +1625,7 @@ class LoginController extends Controller
     /**
      * @return array{success: bool, error?: string}
      */
-    protected function sendMobileOtp(Model $user, string $otp): array
+    protected function sendMobileOtp(User $user, string $otp): array
     {
         $mobileNumber = $this->getUserMobileNumber($user);
         if ($mobileNumber === '') {
@@ -1656,7 +1649,7 @@ class LoginController extends Controller
     /**
      * @return array{success: bool, error?: string}
      */
-    protected function sendWhatsAppOtp(Model $user, string $otp): array
+    protected function sendWhatsAppOtp(User $user, string $otp): array
     {
         $mobileNumber = $this->getUserMobileNumber($user);
         if ($mobileNumber === '') {
@@ -1677,7 +1670,15 @@ class LoginController extends Controller
         return $result;
     }
 
-    protected function getChallengeUser(): ?Model
+    /**
+     * The gateway that sends the login OTP for a channel ('sms' or 'whatsapp').
+     */
+    protected function otpGateway(string $channel): OtpGateway
+    {
+        return app($channel === 'whatsapp' ? WhatsAppOtpGatewayService::class : MobileOtpSmsGatewayService::class);
+    }
+
+    protected function getChallengeUser(): ?User
     {
         $userId = (int) session('otp_user_id');
         if ($userId <= 0) {
@@ -1781,13 +1782,7 @@ class LoginController extends Controller
             'message' => 'Login successful!',
         ]);
 
-        // Clear any stale intended URL pointing to settings/login
-        $intendedUrl = session()->get('url.intended');
-        if ($intendedUrl && (str_contains($intendedUrl, '/auth-settings') || str_contains($intendedUrl, 'auth.settings') || str_contains($intendedUrl, '/login'))) {
-            session()->forget('url.intended');
-        }
-
-        return redirect()->intended(route('dashboard'));
+        return redirect()->route('home');
     }
 
     protected function getAuthSetting(string $authCode): ?AuthSetting
@@ -1907,13 +1902,5 @@ class LoginController extends Controller
         ]);
 
         return redirect()->route('login');
-    }
-
-    /**
-     * The service that sends the OTP for a channel ('sms' or 'whatsapp').
-     */
-    protected function otpGateway(string $channel): OtpGateway
-    {
-        return app($channel === 'whatsapp' ? WhatsAppOtpGatewayService::class : MobileOtpSmsGatewayService::class);
     }
 }

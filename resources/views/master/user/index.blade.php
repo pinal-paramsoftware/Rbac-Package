@@ -3,8 +3,8 @@
 @section('title', 'User Master')
 
 @section('css')
-    <link href="{{ asset('assets/libs/datatables/datatables.min.css') }}" rel="stylesheet" type="text/css" />
-    <link href="{{ asset('assets/libs/sweetalert2/sweetalert2.min.css') }}" rel="stylesheet" type="text/css" />
+    <link href="{{ URL::asset('/assets/libs/datatables/datatables.min.css') }}" rel="stylesheet" type="text/css" />
+    <link href="{{ URL::asset('/assets/libs/sweetalert2/sweetalert2.min.css') }}" rel="stylesheet" type="text/css" />
     <style>
         .user-status-toggle {
             cursor: pointer;
@@ -215,28 +215,26 @@
 @endsection
 
 @section('script')
-    <script src="{{ asset('assets/libs/datatables/datatables.min.js') }}"></script>
-    <script src="{{ asset('assets/libs/sweetalert2/sweetalert2.min.js') }}"></script>
+    <script src="{{ URL::asset('/assets/libs/datatables/datatables.min.js') }}"></script>
+    <script src="{{ URL::asset('/assets/libs/sweetalert2/sweetalert2.min.js') }}"></script>
 
     <script>
         $(document).ready(function() {
-            if (typeof notificationToastCustom === 'function') {
-                @if (session('success'))
-                    notificationToastCustom('success', @json(session('success')));
-                @endif
+            @if (session('success'))
+                notificationToastCustom('success', @json(session('success')));
+            @endif
 
-                @if (session('error'))
-                    notificationToastCustom('error', @json(session('error')));
-                @endif
+            @if (session('error'))
+                notificationToastCustom('error', @json(session('error')));
+            @endif
 
-                @if (session('warning'))
-                    notificationToastCustom('warning', @json(session('warning')));
-                @endif
+            @if (session('warning'))
+                notificationToastCustom('warning', @json(session('warning')));
+            @endif
 
-                @if (session('info'))
-                    notificationToastCustom('info', @json(session('info')));
-                @endif
-            }
+            @if (session('info'))
+                notificationToastCustom('info', @json(session('info')));
+            @endif
 
             var table = $('#user-master-table').DataTable({
                 processing: true,
@@ -270,7 +268,7 @@
                 modal.show();
 
                 $.ajax({
-                    url: "{{ route('master.user.index') }}/" + userId,
+                    url: "{{ url('master/user') }}/" + userId,
                     type: 'GET',
                     dataType: 'json',
                     success: function(response) {
@@ -291,6 +289,8 @@
                             var statusHtml = '<span class="badge bg-danger">Inactive</span>';
                             if (d.status === 'Active') {
                                 statusHtml = '<span class="badge bg-success">Active</span>';
+                            } else if (d.status === 'Deleted') {
+                                statusHtml = '<span class="badge bg-secondary">Deleted</span>';
                             }
                             $('#viewUserStatus').html(statusHtml);
 
@@ -309,9 +309,7 @@
                     error: function() {
                         $('#userViewLoading').hide();
                         $('#userViewContent').html('<div class="text-danger p-3 text-center">Failed to load user details.</div>').show();
-                        if (typeof notificationToastCustom === 'function') {
-                            notificationToastCustom('error', 'Failed to load user details.');
-                        }
+                        notificationToastCustom('error', 'Failed to load user details.');
                     }
                 });
             });
@@ -418,15 +416,11 @@
                                 offcanvas.hide();
                             }
 
-                            if (typeof notificationToastCustom === 'function') {
-                                notificationToastCustom('success', response.message);
-                            }
+                            notificationToastCustom('success', response.message);
                         } else {
                             var errMsg = response.message || 'Failed to update password.';
                             $('#changePasswordAlert').removeClass('d-none').text(errMsg);
-                            if (typeof notificationToastCustom === 'function') {
-                                notificationToastCustom('error', errMsg);
-                            }
+                            notificationToastCustom('error', errMsg);
                         }
                     },
                     error: function(xhr) {
@@ -447,18 +441,14 @@
                                 $('#error_password_confirmation').removeClass('d-none').text(errors.password_confirmation[0]);
                                 if (!firstError) firstError = errors.password_confirmation[0];
                             }
-                            if (typeof notificationToastCustom === 'function') {
-                                notificationToastCustom('warning', firstError || 'Please correct the validation errors.');
-                            }
+                            notificationToastCustom('warning', firstError || 'Please correct the validation errors.');
                         } else {
                             var msg = 'Failed to update password.';
                             if (xhr.responseJSON && xhr.responseJSON.message) {
                                 msg = xhr.responseJSON.message;
                             }
                             $('#changePasswordAlert').removeClass('d-none').text(msg);
-                            if (typeof notificationToastCustom === 'function') {
-                                notificationToastCustom('error', msg);
-                            }
+                            notificationToastCustom('error', msg);
                         }
                     }
                 });
@@ -469,55 +459,41 @@
                 var deleteUrl = $(this).data('url');
                 var userName = $(this).data('name');
 
-                if (typeof Swal !== 'undefined') {
-                    Swal.fire({
-                        title: 'Are you sure?',
-                        text: 'Delete user "' + userName + '"? This will soft-delete the user record.',
-                        icon: 'warning',
-                        showCancelButton: true,
-                        confirmButtonColor: '#d33',
-                        cancelButtonColor: '#74788d',
-                        confirmButtonText: 'Yes, delete it!'
-                    }).then(function(result) {
-                        if (result.isConfirmed) {
-                            executeDeleteUser(deleteUrl);
-                        }
-                    });
-                } else if (confirm('Are you sure you want to delete user "' + userName + '"?')) {
-                    executeDeleteUser(deleteUrl);
-                }
-            });
-
-            function executeDeleteUser(deleteUrl) {
-                $.ajax({
-                    url: deleteUrl,
-                    type: 'DELETE',
-                    data: {
-                        _token: '{{ csrf_token() }}'
-                    },
-                    success: function(response) {
-                        if (response.success) {
-                            if (typeof notificationToastCustom === 'function') {
-                                notificationToastCustom('success', response.message || 'User deleted successfully.');
+                Swal.fire({
+                    title: 'Are you sure?',
+                    text: 'Delete user "' + userName + '"? This will soft-delete the user record.',
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#d33',
+                    cancelButtonColor: '#74788d',
+                    confirmButtonText: 'Yes, delete it!'
+                }).then(function(result) {
+                    if (result.isConfirmed) {
+                        $.ajax({
+                            url: deleteUrl,
+                            type: 'DELETE',
+                            data: {
+                                _token: '{{ csrf_token() }}'
+                            },
+                            success: function(response) {
+                                if (response.success) {
+                                    notificationToastCustom('success', response.message || 'User deleted successfully.');
+                                    table.ajax.reload(null, false);
+                                } else {
+                                    notificationToastCustom('error', response.message || 'Failed to delete user.');
+                                }
+                            },
+                            error: function(xhr) {
+                                var msg = 'Failed to delete user.';
+                                if (xhr.responseJSON && xhr.responseJSON.message) {
+                                    msg = xhr.responseJSON.message;
+                                }
+                                notificationToastCustom('error', msg);
                             }
-                            table.ajax.reload(null, false);
-                        } else {
-                            if (typeof notificationToastCustom === 'function') {
-                                notificationToastCustom('error', response.message || 'Failed to delete user.');
-                            }
-                        }
-                    },
-                    error: function(xhr) {
-                        var msg = 'Failed to delete user.';
-                        if (xhr.responseJSON && xhr.responseJSON.message) {
-                            msg = xhr.responseJSON.message;
-                        }
-                        if (typeof notificationToastCustom === 'function') {
-                            notificationToastCustom('error', msg);
-                        }
+                        });
                     }
                 });
-            }
+            });
 
             // Active/Inactive Toggle Change Handler
             $(document).on('change', '.user-status-toggle', function(e) {
@@ -530,30 +506,24 @@
                 var $badge = $('.user-status-badge-' + userId);
 
                 if (!isChecked) {
-                    if (typeof Swal !== 'undefined') {
-                        // Confirmation dialog before deactivation
-                        Swal.fire({
-                            title: 'Deactivate User?',
-                            text: 'Are you sure you want to deactivate "' + userName + '"? They will not be able to log in while inactive.',
-                            icon: 'warning',
-                            showCancelButton: true,
-                            confirmButtonColor: '#f46a6a',
-                            cancelButtonColor: '#74788d',
-                            confirmButtonText: 'Yes, deactivate',
-                            cancelButtonText: 'Cancel'
-                        }).then(function(result) {
-                            if (result.isConfirmed) {
-                                sendToggleStatusRequest($toggle, userId, url, targetStatus, $badge);
-                            } else {
-                                // User cancelled: revert checkbox back to checked (ON)
-                                $toggle.prop('checked', true);
-                            }
-                        });
-                    } else if (confirm('Are you sure you want to deactivate "' + userName + '"?')) {
-                        sendToggleStatusRequest($toggle, userId, url, targetStatus, $badge);
-                    } else {
-                        $toggle.prop('checked', true);
-                    }
+                    // Confirmation dialog before deactivation
+                    Swal.fire({
+                        title: 'Deactivate User?',
+                        text: 'Are you sure you want to deactivate "' + userName + '"? They will not be able to log in while inactive.',
+                        icon: 'warning',
+                        showCancelButton: true,
+                        confirmButtonColor: '#f46a6a',
+                        cancelButtonColor: '#74788d',
+                        confirmButtonText: 'Yes, deactivate',
+                        cancelButtonText: 'Cancel'
+                    }).then(function(result) {
+                        if (result.isConfirmed) {
+                            sendToggleStatusRequest($toggle, userId, url, targetStatus, $badge);
+                        } else {
+                            // User cancelled: revert checkbox back to checked (ON)
+                            $toggle.prop('checked', true);
+                        }
+                    });
                 } else {
                     // Activating: execute directly
                     sendToggleStatusRequest($toggle, userId, url, targetStatus, $badge);
@@ -587,15 +557,11 @@
                                 $badge.removeClass('bg-success').addClass('bg-danger').text('Inactive');
                             }
 
-                            if (typeof notificationToastCustom === 'function') {
-                                notificationToastCustom('success', response.message);
-                            }
+                            notificationToastCustom('success', response.message);
                         } else {
                             // Restore previous state
                             revertToggleState($toggle, targetStatus, $badge);
-                            if (typeof notificationToastCustom === 'function') {
-                                notificationToastCustom('error', (response && response.message) ? response.message : 'Failed to update user status.');
-                            }
+                            notificationToastCustom('error', (response && response.message) ? response.message : 'Failed to update user status.');
                         }
                     },
                     error: function(xhr) {
@@ -612,9 +578,7 @@
                             errorMsg = xhr.responseJSON.errors.is_active[0];
                         }
 
-                        if (typeof notificationToastCustom === 'function') {
-                            notificationToastCustom('error', errorMsg);
-                        }
+                        notificationToastCustom('error', errorMsg);
                     }
                 });
             }

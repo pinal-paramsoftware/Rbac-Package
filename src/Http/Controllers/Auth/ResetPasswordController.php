@@ -2,37 +2,31 @@
 
 namespace Parth\LaravelRbacSuite\Http\Controllers\Auth;
 
-use Illuminate\Contracts\View\Factory;
-use Illuminate\Foundation\Auth\ResetsPasswords;
-use Illuminate\Http\Request;
-use Illuminate\View\View;
 use Parth\LaravelRbacSuite\Http\Controllers\Controller;
 use Parth\LaravelRbacSuite\Models\PasswordRule;
+use Illuminate\Foundation\Auth\ResetsPasswords;
 
 class ResetPasswordController extends Controller
 {
+    /*
+    |--------------------------------------------------------------------------
+    | Password Reset Controller
+    |--------------------------------------------------------------------------
+    |
+    | This controller is responsible for handling password reset requests
+    | and uses a simple trait to include this behavior. You're free to
+    | explore this trait and override any methods you wish to tweak.
+    |
+    */
+
     use ResetsPasswords;
 
     /**
      * Where to redirect users after resetting their password.
-     */
-    public function redirectTo(): string
-    {
-        return route('dashboard');
-    }
-
-    /**
-     * Display the password reset view for the given token.
      *
-     * @param  string|null  $token
-     * @return Factory|View
+     * @var string
      */
-    public function showResetForm(Request $request, $token = null)
-    {
-        return view('auth.passwords.reset')->with(
-            ['token' => $token, 'email' => $request->email]
-        );
-    }
+    protected $redirectTo = '/';
 
     /**
      * Get the password reset validation rules.

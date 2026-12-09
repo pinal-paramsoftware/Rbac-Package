@@ -1,16 +1,23 @@
 @extends('layouts.master')
 
-@section('title', 'Roles')
+@section('title')
+    Roles
+@endsection
 
 @section('content')
     @component('common-components.breadcrumb')
-        @slot('pagetitle') Masters @endslot
-        @slot('title') Roles @endslot
+        @slot('pagetitle')
+            Masters
+        @endslot
+        @slot('title')
+            Roles
+        @endslot
     @endcomponent
 
     <div class="row">
         <div class="col-12">
             <div class="card">
+
                 <div class="d-flex justify-content-between align-items-center mb-3 p-3">
                     <h4 class="card-title mb-0">Roles List</h4>
 
@@ -53,6 +60,7 @@
                                         </td>
 
                                         <td class="text-center">
+
                                             {{-- VIEW --}}
                                             @can('role-view')
                                                 <button class="btn btn-sm btn-info me-1 btn-view-role" data-bs-toggle="modal"
@@ -62,6 +70,7 @@
                                                     <i class="uil uil-eye"></i>
                                                 </button>
                                             @endcan
+
 
                                             {{-- EDIT --}}
                                             @can('role-edit')
@@ -74,7 +83,7 @@
 
                                             {{-- DELETE --}}
                                             @can('role-delete')
-                                                @if (strtolower($role->name) === strtolower(\Parth\LaravelRbacSuite\Models\Role::ADMIN))
+                                                @if (strtolower($role->name) === 'admin')
                                                     <button type="button" class="btn btn-sm btn-secondary" disabled
                                                         data-bs-toggle="tooltip" title="Admin role cannot be deleted">
                                                         <i class="uil uil-trash-alt"></i>
@@ -89,17 +98,18 @@
                                                     </button>
                                                 @endif
                                             @endcan
+
                                         </td>
                                     </tr>
                                 @endforeach
                             </tbody>
                         </table>
                     </div>
+
                 </div>
             </div>
         </div>
     </div>
-
     <!-- Role View Modal -->
     <div class="modal fade" id="roleViewModal" tabindex="-1" aria-labelledby="roleViewModalLabel" aria-hidden="true">
         <div class="modal-dialog modal-lg">
@@ -144,6 +154,7 @@
                 notificationToastCustom('info', @json(session('info')));
             @endif
 
+            // Initialize tooltips
             if (typeof bootstrap !== 'undefined' && bootstrap.Tooltip) {
                 var tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
                 tooltipTriggerList.map(function(tooltipTriggerEl) {
@@ -151,6 +162,7 @@
                 });
             }
 
+            // Handle delete role with confirmation
             $(document).on('click', '.btn-delete-role', function(e) {
                 e.preventDefault();
                 var $btn = $(this);
@@ -204,6 +216,7 @@
                 });
             });
 
+            // Handle view role modal
             $(document).on('click', '.btn-view-role', function() {
                 let name = this.dataset.name;
                 let permissions = this.dataset.permissions || 'No Permissions';

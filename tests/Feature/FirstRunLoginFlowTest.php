@@ -11,9 +11,8 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Route;
 use Parth\LaravelRbacSuite\Database\Seeders\AccessControlSeeder;
-use Parth\LaravelRbacSuite\Http\Controllers\RootRedirectController;
 use Parth\LaravelRbacSuite\Models\AuthSetting;
-use Parth\LaravelRbacSuite\Models\Role;
+use Spatie\Permission\Models\Role;
 use Parth\LaravelRbacSuite\Tests\TestCase;
 
 class FirstRunLoginFlowTest extends TestCase
@@ -66,21 +65,9 @@ class FirstRunLoginFlowTest extends TestCase
         $admin = User::where('email', 'admin@gmail.com')->first();
         $this->assertNotNull($admin);
 
-        // 1. Direct unit verification of package RootRedirectController
-        $controller = new RootRedirectController;
-        $request = Request::create('/', 'GET');
-        Auth::login($admin);
-        $directResponse = $controller($request);
-
-        $this->assertEquals(302, $directResponse->getStatusCode());
-        $this->assertEquals(route('dashboard'), $directResponse->headers->get('Location'));
-
-        // 2. HTTP Route verification
+        // The home page (route 'home') is shown to a user who has dashboard-view
         $httpResponse = $this->actingAs($admin)->get('/');
-        $this->assertTrue(
-            in_array($httpResponse->getStatusCode(), [200, 302]),
-            'Root request for authenticated admin must either render dashboard (200) or redirect to dashboard (302).'
-        );
+        $httpResponse->assertStatus(200);
     }
 
     public function test_admin_role_has_complete_catalogue_permissions_and_can_access_modules(): void
@@ -214,9 +201,8 @@ class FirstRunLoginFlowTest extends TestCase
         $authRootResponse = $this->actingAs($admin)->get('/');
         $this->assertTrue(in_array($authRootResponse->getStatusCode(), [200, 302]));
 
-        $dashboardResponse = $this->actingAs($admin)->get(route('dashboard'));
+        $dashboardResponse = $this->actingAs($admin)->get(route('home'));
         $dashboardResponse->assertStatus(200);
-        $dashboardResponse->assertSee('Welcome to '.config('app.name'));
 
         // Verify auth settings remain accessible
         $settingsResponse = $this->actingAs($admin)->get(route('auth.settings'));

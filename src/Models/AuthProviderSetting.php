@@ -20,6 +20,8 @@ class AuthProviderSetting extends Model
 
     public const PROVIDER_CAPTCHA = 'CAPTCHA';
 
+    protected $table = 'auth_provider_settings';
+
     protected $fillable = [
         'provider_code',
         'host',
@@ -48,9 +50,7 @@ class AuthProviderSetting extends Model
         'password',
     ];
 
-    protected $table = 'auth_provider_settings';
-
-    public function getTokenAttribute(?string $value): ?string
+    public function getTokenAttribute($value): ?string
     {
         if ($value === null || $value === '') {
             return null;
@@ -63,14 +63,14 @@ class AuthProviderSetting extends Model
         }
     }
 
-    public function setTokenAttribute(?string $value): void
+    public function setTokenAttribute($value): void
     {
         $this->attributes['token'] = ($value !== null && $value !== '')
             ? Crypt::encryptString($value)
             : null;
     }
 
-    public function getPasswordAttribute(?string $value): ?string
+    public function getPasswordAttribute($value): ?string
     {
         if ($value === null || $value === '') {
             return null;
@@ -83,7 +83,7 @@ class AuthProviderSetting extends Model
         }
     }
 
-    public function setPasswordAttribute(?string $value): void
+    public function setPasswordAttribute($value): void
     {
         $this->attributes['password'] = ($value !== null && $value !== '')
             ? Crypt::encryptString($value)

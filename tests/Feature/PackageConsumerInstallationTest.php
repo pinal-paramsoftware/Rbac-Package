@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Schema;
 use Parth\LaravelRbacSuite\Database\Seeders\AccessControlSeeder;
 use Parth\LaravelRbacSuite\Models\AuthSetting;
 use Parth\LaravelRbacSuite\Models\PasswordRule;
-use Parth\LaravelRbacSuite\Models\Role;
+use Spatie\Permission\Models\Role;
 use Parth\LaravelRbacSuite\RbacSuiteServiceProvider;
 use Parth\LaravelRbacSuite\Tests\TestCase;
 
@@ -70,7 +70,7 @@ class PackageConsumerInstallationTest extends TestCase
             'login',
             'logout',
             'register',
-            'dashboard',
+            'home',
             'captcha',
             'otp.form',
             'otp.verify',

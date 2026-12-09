@@ -1,11 +1,17 @@
 @extends('layouts.master')
 
-@section('title', 'Permissions')
+@section('title')
+    Permissions
+@endsection
 
 @section('content')
     @component('common-components.breadcrumb')
-        @slot('pagetitle') Masters @endslot
-        @slot('title') Permissions @endslot
+        @slot('pagetitle')
+            Masters
+        @endslot
+        @slot('title')
+            Permissions
+        @endslot
     @endcomponent
 
     <div class="row">
@@ -77,6 +83,19 @@
                                                 <i class="uil uil-edit"></i>
                                             </a>
                                         @endcan
+
+                                        {{-- DELETE --}}
+                                        {{-- @can('permission-delete')
+                                            <form action="{{ route('permissions.destroy', Crypt::encrypt($moduleData['firstPermissionId'])) }}" method="POST"
+                                                style="display:inline-block">
+                                                @csrf
+                                                @method('DELETE')
+                                                <button type="submit" class="btn btn-sm btn-danger" data-bs-toggle="tooltip"
+                                                    title="Delete Module" onclick="return confirm('Delete all permissions for this module?')">
+                                                    <i class="uil uil-trash-alt"></i>
+                                                </button>
+                                            </form>
+                                        @endcan --}}
                                     </td>
                                 </tr>
                             @endforeach

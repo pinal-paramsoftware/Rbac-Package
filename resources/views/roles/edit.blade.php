@@ -16,11 +16,6 @@
             @csrf
             @method('PUT')
 
-            @php
-                $adminRoleName = \Parth\LaravelRbacSuite\Models\Role::ADMIN;
-                $isAdminRole = strcasecmp($role->name, $adminRoleName) === 0;
-            @endphp
-
             {{-- ROLE NAME --}}
             <div class="mb-3 row">
                 <label class="col-md-3 col-form-label text-end">
@@ -31,7 +26,7 @@
                         name="name"
                         value="{{ old('name', $role->name) }}"
                         class="form-control @error('name') is-invalid @enderror"
-                        @if($isAdminRole) readonly @endif
+                        @if(strtolower($role->name) === 'admin') readonly @endif
                         placeholder="Enter role name">
                     @error('name')
                         <div class="invalid-feedback">{{ $message }}</div>
@@ -57,9 +52,6 @@
 
                     <tbody>
                         @foreach ($permissions as $module => $perms)
-                            @php
-                                $isProtectedModule = $isAdminRole && in_array($module, ['role', 'user', 'permission']);
-                            @endphp
                             <tr>
                                 <td class="text-start fw-bold text-capitalize">
                                     {{ $module }}
@@ -68,7 +60,7 @@
                                 <td>
                                     <input type="checkbox"
                                         class="row-check"
-                                        data-row="{{ $module }}" {{ $isProtectedModule ? 'disabled' : '' }}>
+                                        data-row="{{ $module }}" {{ strtolower($role->name) == 'admin' && in_array($module, ['role', 'user', 'permission']) ? 'disabled' : '' }}>
                                 </td>
 
                                 @foreach ($operations as $action)
@@ -81,7 +73,7 @@
                                                 name="permissions[]"
                                                 value="{{ $permName }}"
                                                 class="perm-checkbox row-{{ $module }}"
-                                                {{ in_array($permName, $rolePermissions) ? 'checked' : '' }} {{ $isProtectedModule ? 'disabled' : '' }}>
+                                                {{ in_array($permName, $rolePermissions) ? 'checked' : '' }} {{ strtolower($role->name) == 'admin' && in_array($module, ['role', 'user', 'permission']) ? 'disabled' : '' }}>
                                         @endif
                                     </td>
                                 @endforeach

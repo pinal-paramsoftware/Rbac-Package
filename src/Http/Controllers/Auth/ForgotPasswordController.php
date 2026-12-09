@@ -2,21 +2,21 @@
 
 namespace Parth\LaravelRbacSuite\Http\Controllers\Auth;
 
-use Illuminate\Foundation\Auth\SendsPasswordResetEmails;
-use Illuminate\View\View;
 use Parth\LaravelRbacSuite\Http\Controllers\Controller;
+use Illuminate\Foundation\Auth\SendsPasswordResetEmails;
 
 class ForgotPasswordController extends Controller
 {
-    use SendsPasswordResetEmails;
+    /*
+    |--------------------------------------------------------------------------
+    | Password Reset Controller
+    |--------------------------------------------------------------------------
+    |
+    | This controller is responsible for handling password reset emails and
+    | includes a trait which assists in sending these notifications from
+    | your application to your users. Feel free to explore this trait.
+    |
+    */
 
-    /**
-     * Display the form to request a password reset link.
-     *
-     * @return View
-     */
-    public function showLinkRequestForm()
-    {
-        return view('auth.passwords.email');
-    }
+    use SendsPasswordResetEmails;
 }

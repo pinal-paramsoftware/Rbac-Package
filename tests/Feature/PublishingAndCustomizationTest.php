@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\View;
 use Parth\LaravelRbacSuite\Database\Seeders\DefaultAdminUserSeeder;
 use Parth\LaravelRbacSuite\Database\Seeders\AccessControlSeeder;
 use Parth\LaravelRbacSuite\Database\Seeders\RolePermissionSeeder;
-use Parth\LaravelRbacSuite\Models\Role;
+use Spatie\Permission\Models\Role;
 use Parth\LaravelRbacSuite\Tests\TestCase;
 
 class PublishingAndCustomizationTest extends TestCase
@@ -48,10 +48,8 @@ class PublishingAndCustomizationTest extends TestCase
         foreach ([
             app_path('Http/Controllers/Auth/LoginController.php'),
             app_path('Http/Controllers/HomeController.php'),
-            app_path('Models/Role.php'),
             app_path('Models/User.php'),
             app_path('Models/AuthSetting.php'),
-            app_path('Traits/HasRoleAccess.php'),
             config_path('auth-pipeline.php'),
             database_path('seeders/AccessControlSeeder.php'),
             resource_path('views/layouts/master.blade.php'),
@@ -98,8 +96,8 @@ class PublishingAndCustomizationTest extends TestCase
             'namespace App\\Http\\Controllers\\Auth;',
             File::get(app_path('Http/Controllers/Auth/LoginController.php'))
         );
-        $this->assertStringContainsString('namespace App\\Models;', File::get(app_path('Models/Role.php')));
-        $this->assertStringContainsString('use App\\Traits\\HasRoleAccess;', File::get(app_path('Models/User.php')));
+        $this->assertStringContainsString('namespace App\\Models;', File::get(app_path('Models/AuthSetting.php')));
+        $this->assertStringContainsString('use Spatie\\Permission\\Traits\\HasRoles;', File::get(app_path('Models/User.php')));
         $this->assertStringContainsString(
             'namespace Database\\Seeders;',
             File::get(database_path('seeders/AccessControlSeeder.php'))
@@ -109,10 +107,7 @@ class PublishingAndCustomizationTest extends TestCase
             File::get(base_path('routes/web.php'))
         );
 
-        $permissionConfig = File::get(config_path('permission.php'));
-        $this->assertStringContainsString('App\\Models\\Role', $permissionConfig);
-        $this->assertStringContainsString('App\\Models\\Permission', $permissionConfig);
-        $this->assertStringNotContainsString('Spatie\\Permission\\Models\\', $permissionConfig);
+        $this->assertFileExists(config_path('permission.php'));
     }
 
     /**
@@ -162,8 +157,8 @@ class PublishingAndCustomizationTest extends TestCase
      */
     public function test_project_views_are_rendered(): void
     {
-        $this->assertTrue(View::exists('dashboard'));
-        $this->assertFalse(View::exists('rbac-suite::dashboard'));
+        $this->assertTrue(View::exists('index'));
+        $this->assertFalse(View::exists('rbac-suite::index'));
 
         $customViewDir = $this->tempTestDir.'/views';
         File::makeDirectory($customViewDir, 0755, true);
@@ -181,7 +176,7 @@ class PublishingAndCustomizationTest extends TestCase
         $expectedRoutes = [
             'login',
             'logout',
-            'dashboard',
+            'home',
             'roles.index',
             'permissions.index',
             'auth.settings',

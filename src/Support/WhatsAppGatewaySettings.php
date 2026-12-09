@@ -2,8 +2,8 @@
 
 namespace Parth\LaravelRbacSuite\Support;
 
-use Illuminate\Support\Facades\Schema;
 use Parth\LaravelRbacSuite\Models\AuthProviderSetting;
+use Illuminate\Support\Facades\Schema;
 
 class WhatsAppGatewaySettings
 {
@@ -16,9 +16,7 @@ class WhatsAppGatewaySettings
      *   sender_id: string,
      *   template: string,
      *   timeout: int,
-     *   verify_ssl: bool,
-     *   has_token: bool,
-     *   has_password: bool
+     *   verify_ssl: bool
      * }
      */
     public static function resolve(): array
@@ -35,12 +33,8 @@ class WhatsAppGatewaySettings
         ];
 
         try {
-            $tableName = (new AuthProviderSetting)->getTable();
-            if (! Schema::hasTable($tableName)) {
-                return array_merge($settings, [
-                    'has_token' => $settings['token'] !== '',
-                    'has_password' => $settings['password'] !== '',
-                ]);
+            if (! Schema::hasTable('auth_provider_settings')) {
+                return $settings;
             }
 
             $providerSettings = AuthProviderSetting::query()

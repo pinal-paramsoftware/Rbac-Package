@@ -90,22 +90,16 @@
         $(document).ready(function() {
             @if ($errors->any())
                 @foreach ($errors->all() as $error)
-                    if (typeof notificationToastCustom === 'function') {
-                        notificationToastCustom('error', @json($error));
-                    }
+                    notificationToastCustom('error', @json($error));
                 @endforeach
             @endif
 
             @if (session('error'))
-                if (typeof notificationToastCustom === 'function') {
-                    notificationToastCustom('error', @json(session('error')));
-                }
+                notificationToastCustom('error', @json(session('error')));
             @endif
 
             @if (session('success'))
-                if (typeof notificationToastCustom === 'function') {
-                    notificationToastCustom('success', @json(session('success')));
-                }
+                notificationToastCustom('success', @json(session('success')));
             @endif
 
             const container = document.getElementById('operations-container');
